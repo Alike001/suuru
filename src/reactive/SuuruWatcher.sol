@@ -7,6 +7,10 @@ import {MarketClock} from "../lib/MarketClock.sol";
 import {PoolPrice} from "../lib/PoolPrice.sol";
 import {SuuruVault} from "../SuuruVault.sol";
 
+interface ILauncherFuel {
+    function topUp() external;
+}
+
 /// @title SuuruWatcher
 /// @notice One owner's watcher on Reactive Network. It hears every trade in the owner's pools, every real-price
 ///         update and a ~17-minute timer, keeps the market clock, runs the owner's rules and, when they say so,
@@ -161,6 +165,8 @@ contract SuuruWatcher {
         _call(abi.encodeCall(SuuruVault.tick, (address(0))), GAS); // heartbeat + rebalance check
         if (Rx.SYS.reserves(address(this)) < LOW_FUEL && block.timestamp > uint256(lastRefuelAsk) + 1 hours) {
             lastRefuelAsk = uint40(block.timestamp);
+            // sponsored fuel from the launcher (both networks; the only way on mainnet, which has no faucet)
+            try ILauncherFuel(launcher).topUp() {} catch {}
             _call(abi.encodeCall(SuuruVault.refuel, (address(0), REFUEL_WATCHER, REFUEL_CALLBACKS)), GAS);
         }
     }

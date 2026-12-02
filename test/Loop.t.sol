@@ -80,6 +80,9 @@ contract LoopTest is Test {
     SuuruWatcher w;
     address me = makeAddr("owner");
     uint256 delivered;
+    uint256 reportHeld;
+    uint256 reportNow;
+    uint256 reports;
 
     function setUp() public {
         vm.createSelectFork("https://sepolia.base.org");
@@ -94,7 +97,8 @@ contract LoopTest is Test {
         nvda247 = new TestFeed("NVDA (24/7) test witness");
         nvda247.set(130_00000000, block.timestamp);
 
-        launcher = new SuuruLauncher(BASE_SEPOLIA, PROXY);
+        launcher = new SuuruLauncher(BASE_SEPOLIA, PROXY, 0.5 ether, 0.2 ether);
+        launcher.fundSponsor{value: 2 ether}();
         SuuruVault.Holding[] memory cat = new SuuruVault.Holding[](2);
         string[] memory syms = new string[](2);
         (TestToken t0, address f0, address p0) = _stock(0);
@@ -192,6 +196,27 @@ contract LoopTest is Test {
         _swapTo(1, 25_00000000);
         _deliverAll();
         assertGt(IERC20(_token(1)).balanceOf(address(vault)), had, "bought back more than it sold");
+
+        // the weekend report: on the first tick 10+ minutes after the reopen
+        _cron();
+        _deliverAll();
+        vm.warp(MON + 20 minutes);
+        _cron();
+        _deliverAll();
+        assertEq(reports, 1, "one weekend report");
+        assertGt(reportNow, reportHeld, "selling into the squeeze beat holding");
+    }
+
+    function test_sponsoredFuelAtBirthAndWhenLow() public {
+        assertGe(sys.reserves(address(w)), 0.5 ether, "birth fuel from the launcher");
+        sys.setReserves(address(w), 0.3 ether);
+        _cron();
+        assertEq(sys.reserves(address(w)), 0.5 ether, "topped up by 0.2 from the sponsor");
+        vm.expectRevert(bytes("tomorrow"));
+        vm.prank(address(w));
+        launcher.topUp();
+        vm.expectRevert(bytes("watcher"));
+        launcher.topUp();
     }
 
     function test_selfHealingRetriesAFailedDeliveryOnce() public {
@@ -301,7 +326,14 @@ contract LoopTest is Test {
             vm.prank(PROXY);
             (bool ok,) = c.recipient.call{gas: c.gasLimit - 130_000}(p);
             require(ok, "delivery reverted");
-            _react(address(w), vm.getRecordedLogs(), address(vault));
+            Vm.Log[] memory got = vm.getRecordedLogs();
+            for (uint256 k; k < got.length; k++) {
+                if (got[k].emitter == address(vault) && got[k].topics[0] == SuuruVault.WeekendReport.selector) {
+                    (,, reportHeld, reportNow,) = abi.decode(got[k].data, (uint256, uint256, uint256, uint256, uint16));
+                    reports++;
+                }
+            }
+            _react(address(w), got, address(vault));
         }
     }
 }

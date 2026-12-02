@@ -20,10 +20,19 @@ contract SuuruLauncher {
     mapping(address => address) public watcherOf; // vault => watcher
     uint256 public launched;
 
+    /// @notice Sponsored fuel, so nobody needs REACT: each new watcher gets `birthFuel`, and may ask for `topUpFuel`
+    ///         once a day when it runs low. Paid from this contract's own balance (fundSponsor), not its reserves.
+    uint256 public birthFuel;
+    uint256 public topUpFuel;
+    mapping(address => bool) public isWatcher;
+    mapping(address => uint40) public lastTopUp;
+    event Sponsored(address indexed watcher, uint256 amount, bool birth);
+
     event Launched(address indexed vault, address indexed watcher, address indexed owner);
     event Refused(address indexed vault, string why);
 
-    constructor(uint256 chainId_, address proxy_) payable {
+    constructor(uint256 chainId_, address proxy_, uint256 birthFuel_, uint256 topUpFuel_) payable {
+        (birthFuel, topUpFuel) = (birthFuel_, topUpFuel_);
         impl = new SuuruWatcher();
         deployer = msg.sender;
         chainId = chainId_;
@@ -36,6 +45,25 @@ contract SuuruLauncher {
         require(msg.sender == deployer && factory == address(0), "once");
         factory = factory_;
         Rx.SYS.subscribe(chainId, factory_, uint256(SuuruFactory.Start.selector), Rx.IGNORE, Rx.IGNORE, Rx.IGNORE);
+    }
+
+    /// @notice Add sponsor money (kept in this contract, paid out as watchers' fuel).
+    function fundSponsor() external payable {}
+
+    function setSponsor(uint256 birth, uint256 topUp) external {
+        require(msg.sender == deployer, "deployer");
+        (birthFuel, topUpFuel) = (birth, topUp);
+    }
+
+    /// @notice Called by a watcher that is low on fuel: at most once a day.
+    function topUp() external {
+        require(isWatcher[msg.sender], "watcher");
+        require(block.timestamp >= uint256(lastTopUp[msg.sender]) + 1 days, "tomorrow");
+        uint256 a = topUpFuel;
+        require(a > 0 && address(this).balance >= a, "no sponsor fuel");
+        lastTopUp[msg.sender] = uint40(block.timestamp);
+        Rx.SYS.depositTo{value: a}(msg.sender);
+        emit Sponsored(msg.sender, a, false);
     }
 
     function predict(address vault) public view returns (address) {
@@ -78,7 +106,12 @@ contract SuuruLauncher {
         }
         require(w == expected, "create2");
         watcherOf[vault] = w;
+        isWatcher[w] = true;
         launched++;
+        if (birthFuel > 0 && address(this).balance >= birthFuel) {
+            Rx.SYS.depositTo{value: birthFuel}(w);
+            emit Sponsored(w, birthFuel, true);
+        }
         SuuruWatcher(payable(w)).init(chainId, vault, proxy, pools, aggs, aggs247, s0, dec, usdDec, rules);
         emit Launched(vault, w, owner);
     }

@@ -52,6 +52,18 @@ contract SuuruVault {
     bool public agentFrozen;
     uint40 public lastAlive;
     uint8 public usdDec;
+
+    /// @notice The current closed window, for the weekend report: what was held at the close and what Suuru did.
+    struct Window {
+        uint40 closedAt;
+        uint40 reopenSeenAt;
+        uint16 actions;
+        bool open;
+        uint256 cash;
+    }
+
+    Window public window;
+    mapping(uint256 => uint256) public heldAtClose;
     mapping(uint256 => uint256) public squeezeCash; // dollars a squeeze sale raised, per holding, to buy back
 
     event Started(address indexed owner, address indexed watcher);
@@ -85,6 +97,9 @@ contract SuuruVault {
     event Withdrawn(address indexed token, uint256 amount);
     event Refuelled(uint256 watcherWei, uint256 callbackWei);
     event LowFuel();
+    /// @notice After a closed window: the vault's value now vs. if it had simply held what it had at the close,
+    ///         both at today's traded prices (USD token units).
+    event WeekendReport(uint256 closedAt, uint256 reportedAt, uint256 valueIfHeld, uint256 valueNow, uint16 actions);
 
     modifier onlyOwner() {
         require(msg.sender == owner, "owner");
@@ -165,6 +180,7 @@ contract SuuruVault {
         (uint256 p, uint256 real,,) = prices(i);
         MarketClock.State m = market();
         SuuruRules.Rules memory r = _rules;
+        if (m == MarketClock.State.CLOSED) _openWindow();
 
         if (signal == uint8(SuuruRules.Signal.STOP)) {
             // Fresh check: the price must not have recovered past the slippage limit since the watcher saw it.
@@ -183,6 +199,7 @@ contract SuuruVault {
             if (got == 0) return _skip(signal, i, "caps");
             squeezeCash[i] = cash - got;
             uint256 out = _swap(chain.usd, x.token, x.fee, got, _minTokens(got, p, x.dec, r.slippageBps));
+            if (window.open) window.actions++;
             emit Acted(signal, i, got, out, p, real, uint8(m));
         } else {
             _skip(signal, i, "signal");
@@ -194,8 +211,45 @@ contract SuuruVault {
         MarketClock.State m = market();
         lastAlive = uint40(block.timestamp);
         emit Alive(block.timestamp, uint8(m));
-        if (paused || m == MarketClock.State.CLOSED) return;
+        if (m == MarketClock.State.CLOSED) {
+            _openWindow();
+            return;
+        }
+        if (window.open) {
+            // report on the first tick at least 10 minutes after the reopen, so buy-backs are counted
+            if (window.reopenSeenAt == 0) window.reopenSeenAt = uint40(block.timestamp);
+            else if (block.timestamp >= uint256(window.reopenSeenAt) + 10 minutes) _report();
+        }
+        if (paused) return;
         _rebalanceOnce();
+    }
+
+    /// @notice The weekend report can also be asked for by the owner once the market is open again.
+    function reportNow() external onlyOwner {
+        require(window.open && market() != MarketClock.State.CLOSED, "no closed window to report");
+        _report();
+    }
+
+    function _openWindow() internal {
+        if (window.open) return;
+        window = Window(uint40(block.timestamp), 0, 0, true, IERC20(chain.usd).balanceOf(address(this)));
+        for (uint256 i; i < _holdings.length; i++) {
+            heldAtClose[i] = IERC20(_holdings[i].token).balanceOf(address(this));
+        }
+    }
+
+    function _report() internal {
+        uint256 held = window.cash;
+        uint256 now_;
+        uint256[] memory v = values();
+        for (uint256 i; i < _holdings.length; i++) {
+            (uint256 p,,,) = prices(i);
+            held += _toUsd(heldAtClose[i], p, _holdings[i].dec);
+            now_ += v[i];
+        }
+        now_ += v[_holdings.length];
+        emit WeekendReport(window.closedAt, block.timestamp, held, now_, window.actions);
+        window.open = false;
     }
 
     /// @notice Catch-up after any gap: publish every price so the watcher can decide again from fresh data.
@@ -312,6 +366,7 @@ contract SuuruVault {
         if (ok < value) amt = amt * ok / value;
         uint256 out = _swap(x.token, chain.usd, x.fee, amt, ok * (BPS - _rules.slippageBps) / BPS);
         if (keep) squeezeCash[i] += out;
+        if (m == MarketClock.State.CLOSED) window.actions++;
         emit Acted(signal, i, amt, out, p, real, uint8(m));
     }
 

@@ -39,7 +39,7 @@ contract DemoTest is Test {
         for (uint256 i; i < 5; i++) {
             shared.addStock(s[i], s[i], p[i], 1_000_000);
         }
-        launcher = new SuuruLauncher(84532, PROXY);
+        launcher = new SuuruLauncher(84532, PROXY, 0, 0);
         stage = new DemoStage(IV3Factory(V3), shared);
         shared.setRegistrar(address(stage));
         SuuruVault.Holding[] memory cat = new SuuruVault.Holding[](1);
