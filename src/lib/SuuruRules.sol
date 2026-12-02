@@ -145,9 +145,10 @@ library SuuruRules {
         return (int256(pool) - int256(real)) * int256(BPS) / int256(real);
     }
 
-    /// @notice How far each holding should move to get back to its target, if any holding drifted past the
-    ///         band. values: US dollars per holding (any one unit); targets: shares in bps summing to 10,000.
-    ///         Positive = buy, negative = sell. All zero when nothing drifted past the band.
+    /// @notice How far each holding should move to get back to its target. Only a holding that is itself more
+    ///         than the band off its target moves; the others (and dust) stay put, so there is never a tiny trade.
+    ///         values: US dollars per holding (any one unit); targets: shares in bps summing to 10,000.
+    ///         Positive = buy, negative = sell.
     function rebalance(uint256[] memory values, uint16[] memory targets, uint16 driftBps)
         internal
         pure
@@ -163,17 +164,10 @@ library SuuruRules {
         }
         require(sum == BPS, "targets");
         if (total == 0) return moves;
-        bool drifted;
         for (uint256 i; i < values.length; i++) {
             uint256 want = total * targets[i] / BPS;
             uint256 off = values[i] > want ? values[i] - want : want - values[i];
-            if (off * BPS > total * driftBps) drifted = true;
-            moves[i] = int256(want) - int256(values[i]);
-        }
-        if (!drifted) {
-            for (uint256 i; i < moves.length; i++) {
-                moves[i] = 0;
-            }
+            if (off * BPS > total * driftBps) moves[i] = int256(want) - int256(values[i]);
         }
     }
 

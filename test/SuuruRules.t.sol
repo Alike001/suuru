@@ -112,7 +112,7 @@ contract SuuruRulesTest is Test {
         assertEq(m[1], 100);
     }
 
-    function testFuzz_rebalanceMovesSumToZero(uint64 a, uint64 b, uint64 c, uint16 ta, uint16 tb) public pure {
+    function testFuzz_onlyHoldingsPastTheBandMove(uint64 a, uint64 b, uint64 c, uint16 ta, uint16 tb) public pure {
         ta = uint16(bound(ta, 0, 10_000));
         tb = uint16(bound(tb, 0, 10_000 - ta));
         uint256[] memory v = new uint256[](3);
@@ -120,9 +120,14 @@ contract SuuruRulesTest is Test {
         (v[0], v[1], v[2]) = (a, b, c);
         (t[0], t[1], t[2]) = (ta, tb, uint16(10_000 - ta - tb));
         int256[] memory m = R.rebalance(v, t, 500);
-        int256 sum = m[0] + m[1] + m[2];
-        assertLe(sum, 0, "never buys more than it sells");
-        assertGe(sum, -3, "rounding only");
+        uint256 total = uint256(a) + b + c;
+        for (uint256 i; i < 3; i++) {
+            if (m[i] == 0) continue;
+            uint256 want = total * t[i] / 10_000;
+            assertEq(int256(want) - int256(v[i]), m[i], "moves exactly to target");
+            uint256 off = v[i] > want ? v[i] - want : want - v[i];
+            assertGt(off * 10_000, total * 500, "only past the band");
+        }
     }
 
     // --- caps ----------------------------------------------------------------------------------------------
