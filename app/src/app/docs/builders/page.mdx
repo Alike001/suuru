@@ -1,0 +1,23 @@
+# For builders
+
+Everything is open source and reusable.
+
+- **MarketClock** (Solidity and TypeScript): open, after hours or closed for US stocks from a timestamp alone, with holidays.
+- **One-transaction start with sponsored fuel**: a factory that predicts the user's reactive contract address, and a launcher that
+  creates it with CREATE2 when it hears the start event, then sponsors its fuel. Users never touch REACT.
+- **Self-healing delivery**: subscribe to the callback proxy's `CallbackFailure(address indexed target, bytes payload)` for your own
+  contract, and retry once with more gas.
+- **The testnet stock kit**: 6-decimal dollars like USDG, 18-decimal stock tokens, Chainlink-style feeds that freeze, real Uniswap v3
+  pools, and an exact-price mover that lets you replay real markets.
+- **Problems we hit**, each with its fix: gas overhead (~130k kept by the proxy), silent failed deliveries, a cron subscription on
+  the wrong emitter that is accepted and never fires, the 900k gas limit for one reaction, RPC rate limits from cloud workers.
+
+## Ask about your watcher in plain English
+
+Reactive's own MCP server diagnoses reactive contracts from live chain data. Connect it to your AI assistant:
+
+```sh
+claude mcp add --transport http reactive-mcp https://mcp.rnk.dev/mcp
+```
+
+Then ask: *"Is my watcher 0x… on Lasna healthy?"* or *"Why did my contract not react to the swap in tx 0x…?"*

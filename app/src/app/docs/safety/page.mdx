@@ -1,0 +1,20 @@
+# Safety and limits
+
+## What your vault can never do
+
+- send a token or ETH to anyone but you (withdrawals), Uniswap (swaps) or Reactive (fuel);
+- go over your caps, or trade worse than your slippage limit;
+- stop you from withdrawing: pause, caps or a missing watcher never block `withdraw`.
+
+There is no admin, no upgrade and no fee. Only your own watcher, through Reactive's delivery contract, can trigger it.
+
+## Honest limits
+
+- **Not audited.** Small amounts only.
+- **Testnet prices are mirrored** by a Cloudflare worker (mainnet needs no mirror).
+- **The demo's sandbox prices are yours to move**, so the demo shows behaviour, not markets.
+- **Robinhood Chain delivery** is configured from Reactive's documentation and proven on a mainnet copy; the live mainnet route is
+  confirmed with the first mainnet deployment.
+- **A pool price can be pushed** for a moment. Suuru's defences: patience while closed, the 24/7 witness, the vault's own re-check,
+  slippage limits and caps.
+- **Stock tokens are not shares.** Nothing here is advice.

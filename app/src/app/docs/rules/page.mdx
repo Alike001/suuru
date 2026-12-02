@@ -1,0 +1,20 @@
+# Your rules
+
+| Rule | Default | When |
+|---|---|---|
+| Stop-loss | sell when 8% below the real-price high | market open or after hours |
+| Stop-loss with patience | sell only when 15% below the last real close **and** still there 30 minutes later | market closed |
+| 24/7 witness | if Chainlink's 24/7 price did not fall at least half as far, hold back: it is one pool alone | market closed, NVDA and TSLA |
+| Squeeze sale | when 20% above the last real close, sell 25%, once per closed window | market closed |
+| Buy-back | buy back with what the squeeze raised | at the reopen |
+| Rebalance | when a holding is 5% off its target share | market open or after hours |
+| Caps | $1,000 per action, $3,000 per day, 10 minutes apart | always |
+| Slippage | never trade more than 1% worse than the price the decision saw | always |
+
+The vault checks again before acting: a stop-loss is refused if the price recovered before the call arrived, a squeeze sale is
+refused if the market is open or the gap is gone.
+
+## The weekend report
+
+When the market closes, the vault remembers what it held. On the first timer tick 10 minutes after the reopen, it reports its value
+now vs. if it had simply held, both at today's prices, and how many actions it took while the market was closed.

@@ -21,3 +21,6 @@ deployments/mirror-log.jsonl
 deployments/mirror.out
 app/.env.local
 app/.env*.local
+app/out/
+app/.next/
+app/node_modules/

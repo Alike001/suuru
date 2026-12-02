@@ -1,0 +1,36 @@
+# Demo, testnet, mainnet
+
+| | What you need | Prices |
+|---|---|---|
+| **Demo** | nothing | your own sandbox stocks, starting at today's real prices, that you can crash or squeeze |
+| **Testnet** | a wallet on Base Sepolia | test stocks that follow real Robinhood Chain prices minute by minute |
+| **Mainnet** | a wallet on Robinhood Chain | real stock tokens |
+
+## The demo
+
+The app makes a wallet in your browser (play money, testnet only), asks the Suuru worker for a little test ETH, and builds your
+sandbox in two transactions: your own NVDA and GME with their own Uniswap pools and price feeds, $1,000 of play money in a real
+Suuru vault, and your own watcher on Reactive Lasna, born about 5 seconds later on sponsored fuel.
+
+## Testnet and the real-price mirror
+
+Robinhood Chain has no testnet that Reactive supports, so a Cloudflare worker copies real Robinhood Chain mainnet prices into the
+test stocks every minute: the traded price from each token's real Uniswap pool, and the real price only when Chainlink publishes a
+new round, so the test feeds freeze when the real ones freeze.
+
+## Mainnet
+
+The same contracts, configured with the official Robinhood token list, Chainlink's Robinhood feeds, USDG and Uniswap on Robinhood
+Chain. They are proven on a copy of Robinhood Chain mainnet (buying and selling real NVDA, TSLA and SPY). The mainnet launcher and
+factory go live with the first funded deployment.
+
+Mainnet and testnet never mix: each runs its own launcher and watchers on its own Reactive network.
+
+## Testnet addresses
+
+| Contract | Address |
+|---|---|
+| Factory (Base Sepolia) | `0x51EE25651398A8A7d96F7384a8BC0856DB4d0F36` |
+| Demo stage (Base Sepolia) | `0xce2194Cf7659cFE350C68d8398E332bA91C1BeBc` |
+| Test kit (Base Sepolia) | `0x47A7AbFDA170100FC952B77f8E5A0C22275204b0` |
+| Launcher (Reactive Lasna) | `0xF9c9A8778859B093E0785b7125C806cd71C7b03C` |

@@ -1,0 +1,114 @@
+import { createWalletClient, fallback, http, parseEther, type Address, type WalletClient } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { factoryAbi, kitAbi, stageAbi, tokenAbi, vaultAbi } from "@/abi";
+import type { Network } from "@/config/networks";
+import { originClient } from "./chain";
+
+// ------------------------------------------------------------------------------------ the demo wallet
+// A throwaway key kept in this browser only. Testnet play money: never send it anything real.
+const KEY = "suuru.demo.key";
+
+export function demoKey(create = false): `0x${string}` | null {
+  try {
+    const k = localStorage.getItem(KEY) as `0x${string}` | null;
+    if (k) return k;
+    if (!create) return null;
+    const n = generatePrivateKey();
+    localStorage.setItem(KEY, n);
+    return n;
+  } catch {
+    return null;
+  }
+}
+
+export function forgetDemo() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {}
+}
+
+export function demoWallet(net: Network): WalletClient | null {
+  const k = demoKey();
+  if (!k) return null;
+  return createWalletClient({ account: privateKeyToAccount(k), chain: net.chain, transport: fallback(net.rpcs.map((u) => http(u))) });
+}
+
+/** Ask the Suuru worker for the demo wallet's test ETH (once per wallet, daily cap). */
+export async function fundDemo(net: Network, address: Address) {
+  const res = await fetch(`${net.worker}/fund`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ address }),
+  });
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.error || "the faucet could not send right now");
+  const c = originClient(net);
+  for (let i = 0; i < 40; i++) {
+    if ((await c.getBalance({ address })) > 0n) return j.tx as string;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  throw new Error("the test ETH has not arrived yet, try again in a minute");
+}
+
+// ------------------------------------------------------------------------------------ writes
+
+async function send(net: Network, w: WalletClient, req: Parameters<WalletClient["writeContract"]>[0]) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const hash = await w.writeContract({ ...(req as any), account: w.account!, chain: net.chain });
+  const r = await originClient(net).waitForTransactionReceipt({ hash, timeout: 90_000 });
+  if (r.status !== "success") throw new Error("the transaction reverted");
+  return hash;
+}
+
+export const demoBegin = (net: Network, w: WalletClient) =>
+  send(net, w, { address: net.stage!, abi: stageAbi, functionName: "begin", args: [], gas: 12_000_000n } as never);
+
+export const demoFinish = (net: Network, w: WalletClient) =>
+  send(net, w, {
+    address: net.stage!,
+    abi: stageAbi,
+    functionName: "finish",
+    args: [0n, parseEther("0.001")], // the watcher's fuel is sponsored by the launcher; 0.001 for callbacks
+    value: parseEther("0.003"),
+    gas: 9_000_000n,
+  } as never);
+
+export async function sandboxOf(net: Network, owner: Address): Promise<Address | null> {
+  if (!net.stage) return null;
+  const k = await originClient(net).readContract({ address: net.stage, abi: stageAbi, functionName: "sandboxOf", args: [owner] });
+  return k === "0x0000000000000000000000000000000000000000" ? null : k;
+}
+
+/** Demo scenario: move your own sandbox stock to `price8` (8-decimal dollars). */
+export const moveSandbox = (net: Network, w: WalletClient, kit: Address, i: number, price8: bigint) =>
+  send(net, w, { address: kit, abi: kitAbi, functionName: "move", args: [BigInt(i), price8], gas: 600_000n } as never);
+
+export const claimKit = (net: Network, w: WalletClient) =>
+  send(net, w, { address: net.kit!, abi: kitAbi, functionName: "claim", args: [], gas: 1_000_000n } as never);
+
+export const DEFAULT_RULES = {
+  driftBps: 500, stopOpenBps: 800, stopClosedBps: 1500, patience: 1800, squeezeBps: 2000, squeezeSellBps: 2500,
+  buyBack: true, slippageBps: 100, perActionCap: 1_000_000_000n, perDayCap: 3_000_000_000n, cooldown: 600,
+};
+
+export const startVault = (net: Network, w: WalletClient, picks: number[], targets: number[], callbackWei: bigint, tankWei: bigint) =>
+  send(net, w, {
+    address: net.factory!,
+    abi: factoryAbi,
+    functionName: "start",
+    args: [picks, targets, DEFAULT_RULES, 0n, callbackWei],
+    value: callbackWei + tankWei,
+    gas: 2_500_000n,
+  } as never);
+
+export const deposit = (net: Network, w: WalletClient, token: Address, vault: Address, amount: bigint) =>
+  send(net, w, { address: token, abi: tokenAbi, functionName: "transfer", args: [vault, amount] } as never);
+
+export const setAgent = (net: Network, w: WalletClient, vault: Address, agent: Address) =>
+  send(net, w, { address: vault, abi: vaultAbi, functionName: "setAgent", args: [agent] } as never);
+
+export const setPaused = (net: Network, w: WalletClient, vault: Address, on: boolean) =>
+  send(net, w, { address: vault, abi: vaultAbi, functionName: "setPaused", args: [on] } as never);
+
+export const withdrawAll = (net: Network, w: WalletClient, vault: Address, token: Address) =>
+  send(net, w, { address: vault, abi: vaultAbi, functionName: "withdraw", args: [token, 2n ** 256n - 1n] } as never);

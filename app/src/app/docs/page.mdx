@@ -1,0 +1,35 @@
+# What Suuru is
+
+**Suuru** (from the Yoruba *sùúrù*, patience) looks after your stock tokens while the real stock market is closed.
+
+Stock tokens such as NVDA, TSLA or SPY on Robinhood Chain trade every hour of every day. The New York market they follow does
+not. When it is closed, the official price stops moving, trading gets thin, and a token can drift far from what the share is
+really worth. A normal stop-loss only sees "the price fell 8%" and sells, even when nothing real happened.
+
+Suuru asks one question first: **is this price real right now?** It knows when the real market is open, closed for the night,
+closed for the weekend or for a holiday, and it compares every trade with the last real price.
+
+## What it does
+
+- **Ignores fake weekend crashes.** While the market is closed, a fall must be deep (15%) and must last (30 minutes) before Suuru
+  sells. If Chainlink's 24/7 price does not fall with it, the crash is one thin pool, and Suuru holds back.
+- **Sells into squeezes.** If your token trades 20% above the real price while the market sleeps, Suuru sells a quarter of it to the
+  people overpaying, and buys it back at Monday's real price.
+- **Keeps you on plan.** It rebalances to your target mix when a holding drifts 5% off, inside your caps.
+- **Leashes your trading bot.** A bot or AI agent can trade your vault, and gets frozen the moment it breaks your limits.
+- **Reports.** Every action has a trail you can check, and after each weekend you get your result vs. simply holding.
+
+## Why Reactive Network
+
+Without Reactive, you would need a server that watches every trade and every price update all weekend, with a funded key that can
+trade your money. With Reactive, the watching is a contract: **your own watcher** on Reactive Network hears every event on the chain,
+runs your rules, and calls your vault. No server, no key that can move your money, nobody on call.
+
+## The problem, in numbers
+
+| Fact | Source |
+|---|---|
+| 59% of stock-token DEX volume on Robinhood Chain traded outside US market hours, $532M on weekends (24 Sep – 23 Oct 2026) | Crypto Briefing, 25 Oct 2026 |
+| The AMC token traded at $166.86 over a weekend while AMC had closed at $2.59; it fell back on Monday | Bankless, 3 Sep 2026 |
+| 0 price-feed updates for NVDA, AAPL, TSLA, SPY from Fri 8 pm to Sun 8 pm ET (20–22 Nov), while one NVDA pool traded 14,127 times, $3.1M, up to 4.4% away | Measured on Robinhood Chain mainnet |
+| Reactive's own Robinhood post names "weekend feed gaps" and "agent limits" as the open problems | blog.reactive.network, 12 Oct 2026 |
