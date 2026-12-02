@@ -67,7 +67,7 @@ contract SuuruVault {
     event Skipped(uint8 indexed signal, uint8 indexed i, string why);
     event Rebalanced(uint8 indexed from, uint8 indexed to, uint256 amountIn, uint256 amountOut);
     event Alive(uint256 at, uint8 market);
-    event Snapshot(uint8 indexed i, uint256 pool8, uint256 real8, uint256 realAt);
+    event Snapshot(uint8 indexed i, uint256 pool8, uint256 real8, uint256 realAt, uint256 alt8);
     event RulesSet(SuuruRules.Rules rules);
     event TargetsSet(uint16[] targets);
     event Paused(bool on);
@@ -215,9 +215,12 @@ contract SuuruVault {
         if (watcherWei > 0.01 ether) watcherWei = 0.01 ether;
         if (callbackWei > 0.01 ether) callbackWei = 0.01 ether;
         if (chain.faucet == address(0)) watcherWei = 0;
-        if (address(this).balance < watcherWei + callbackWei) {
+        uint256 bal = address(this).balance;
+        if (bal < watcherWei + callbackWei) {
+            // pay what the tank holds, callbacks first, and tell the owner it needs topping up
             emit LowFuel();
-            return;
+            if (callbackWei > bal) callbackWei = bal;
+            watcherWei = bal - callbackWei;
         }
         if (watcherWei > 0) IReactFaucet(chain.faucet).request{value: watcherWei}(watcher);
         if (callbackWei > 0) ICallbackProxy(chain.proxy).depositTo{value: callbackWei}(address(this));
@@ -355,8 +358,8 @@ contract SuuruVault {
 
     function _snapshot() internal {
         for (uint256 i; i < _holdings.length; i++) {
-            (uint256 p, uint256 real, uint256 at,) = prices(i);
-            emit Snapshot(uint8(i), p, real, at);
+            (uint256 p, uint256 real, uint256 at, uint256 a) = prices(i);
+            emit Snapshot(uint8(i), p, real, at, a);
         }
     }
 

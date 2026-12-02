@@ -16,6 +16,9 @@ interface IAggregatorProxy {
 /// @dev    The catalog of tokens is fixed at deployment, each with its pinned pool and its Chainlink feeds,
 ///         checked against the pool's own tokens. Owners pick from it.
 contract SuuruFactory {
+    /// @dev Measured on Lasna: the watcher's birth costs 463k gas for 1 stock, 619k for 3, 742k for 5. Reactive
+    ///      allows 900k per reaction, so a vault holds at most 5 stocks.
+    uint256 public constant MAX_PICKS = 5;
     SuuruVault public immutable impl;
     address public immutable launcher; // SuuruLauncher on Reactive Network
     address public immutable watcherImpl; // the watcher implementation the launcher clones
@@ -34,6 +37,7 @@ contract SuuruFactory {
         address[] aggregators247,
         bool[] stock0,
         uint8[] dec,
+        uint8 usdDec,
         SuuruRules.Rules rules
     );
 
@@ -93,7 +97,7 @@ contract SuuruFactory {
         uint256 callbackFuel
     ) external payable returns (address vault) {
         require(vaultOf[msg.sender] == address(0), "started");
-        require(picks.length == targets.length && picks.length > 0, "picks");
+        require(picks.length == targets.length && picks.length > 0 && picks.length <= MAX_PICKS, "picks");
         require(msg.value >= watcherFuel + callbackFuel, "fuel");
         require(_chain.faucet != address(0) || watcherFuel == 0, "no faucet");
 
@@ -133,7 +137,7 @@ contract SuuruFactory {
             (bool ok,) = vault.call{value: rest}("");
             require(ok, "tank");
         }
-        emit Start(msg.sender, vault, w, pools, aggs, aggs247, s0, dec, rules);
+        emit Start(msg.sender, vault, w, pools, aggs, aggs247, s0, dec, IERC20(_chain.usd).decimals(), rules);
     }
 
     /// @dev Chainlink proxies do not emit price events; their current aggregator does. Our testnet feed is both.

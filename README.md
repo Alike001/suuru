@@ -14,7 +14,8 @@ Work in progress for the Reactive Omni Buildathon (track: Set It and Forget It).
 - [x] Factory: one transaction starts your vault and fuels your watcher.
 - [x] Test kit (testnet only): Robinhood-shaped tokens, Chainlink-style feeds that freeze like the real ones, Uniswap v3 pools.
 - [x] Robinhood mainnet settings (`script/config/RobinhoodMainnet.sol`), proven on a mainnet fork: the vault buys real NVDA, TSLA and SPY through the real pools and sells them back.
-- [ ] Watcher and launcher on Reactive, app
+- [x] Watcher and launcher on Reactive: market clock, rules, 24/7 witness, heartbeat, self-healing delivery, refuel and catch-up, agent leash. Full loop tested (factory Start -> launcher -> watcher -> callbacks -> vault -> back to the watcher).
+- [ ] Live on testnet, app
 
 ## Run the tests
 
