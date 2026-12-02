@@ -16,3 +16,6 @@ out/
 .env
 .env.*
 !.env.example
+deployments/mirror-state.json
+deployments/mirror-log.jsonl
+deployments/mirror.out
