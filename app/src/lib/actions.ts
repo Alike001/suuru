@@ -15,6 +15,7 @@ export function demoKey(create = false): `0x${string}` | null {
     if (!create) return null;
     const n = generatePrivateKey();
     localStorage.setItem(KEY, n);
+    window.dispatchEvent(new Event("suuru-demo")); // tell the app a demo wallet now exists
     return n;
   } catch {
     return null;
@@ -24,6 +25,7 @@ export function demoKey(create = false): `0x${string}` | null {
 export function forgetDemo() {
   try {
     localStorage.removeItem(KEY);
+    window.dispatchEvent(new Event("suuru-demo"));
   } catch {}
 }
 

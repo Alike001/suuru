@@ -8,7 +8,8 @@ const Ctx = createContext<Mood | null>(null);
 
 /** The look follows the real market clock: day while it is open, night while it sleeps. */
 export function MoodProvider({ children }: { children: ReactNode }) {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [now, setNow] = useState(0); // 0 until mounted: the static page must not bake in the build time
+  useEffect(() => setNow(Math.floor(Date.now() / 1000)), []);
   const [override, setOverrideState] = useState<"auto" | "day" | "night">("auto");
   useEffect(() => {
     try {
@@ -20,7 +21,7 @@ export function MoodProvider({ children }: { children: ReactNode }) {
     const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
     return () => clearInterval(id);
   }, []);
-  const market = marketState(now);
+  const market = marketState(now || 1795012200); // before mount: a neutral weekday morning (no countdown shown)
   const mood = override === "auto" ? (market === "OPEN" ? "day" : "night") : override;
   useEffect(() => {
     document.documentElement.dataset.mood = mood;

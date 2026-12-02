@@ -9,6 +9,7 @@ import { short } from "./ui";
 
 export function MarketPill() {
   const { market, next, now } = useMood();
+  if (!now) return <span className="inline-flex h-8 w-44 rounded-full border border-border bg-raised" aria-hidden />;
   const left = next.at - now;
   const h = Math.floor(left / 3600);
   const m = Math.floor((left % 3600) / 60);

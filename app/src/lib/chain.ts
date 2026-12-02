@@ -263,7 +263,8 @@ export async function readTrail(net: Network, v: VaultState, blocks = 20_000n): 
     const sig = Number(l.args.signal);
     const i = Number(l.args.i);
     const h = v.holdings[i];
-    const swap = [...slogs].reverse().map(L).find((s) => s.address.toLowerCase() === h?.pool.toLowerCase() && s.blockNumber <= l.blockNumber);
+    // the trade that triggered it: the last swap in this pool strictly before the vault acted, not the vault's own swap
+    const swap = [...slogs].reverse().map(L).find((s) => s.address.toLowerCase() === h?.pool.toLowerCase() && s.blockNumber < l.blockNumber && s.transactionHash !== l.transactionHash);
     const swapAt = swap ? await timeOf(o, swap.blockNumber) : undefined;
     const decided = [...wlogs].reverse().map(L).find((d) => d.eventName === "Decided" && Number(d.args.signal) === sig && Number(d.args.i) === i);
     const decidedAt = decided ? await timeOf(r, decided.blockNumber) : undefined;

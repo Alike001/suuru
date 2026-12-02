@@ -23,8 +23,13 @@ function useActor(net: Network): { address: Address | null; wallet: WalletClient
   const { data: wc } = useWalletClient();
   const [demo, setDemo] = useState<Address | null>(null);
   useEffect(() => {
-    const k = demoKey();
-    setDemo(k ? privateKeyToAccount(k).address : null);
+    const read = () => {
+      const k = demoKey();
+      setDemo(k ? privateKeyToAccount(k).address : null);
+    };
+    read();
+    window.addEventListener("suuru-demo", read);
+    return () => window.removeEventListener("suuru-demo", read);
   }, [net.key]);
   if (net.key === "demo") return { address: demo, wallet: demo ? demoWallet(net) : null, ready: true, needsConnect: false, wrongChain: false };
   return {
