@@ -136,7 +136,9 @@ async function mirror(env, dry = false) {
 
 function cors(env, req) {
   const origin = req.headers.get("origin") || "";
-  const ok = env.ALLOWED_ORIGINS.split(",").includes(origin);
+  // GET (/status) is public read-only data; POST /fund only answers Suuru's own sites
+  if (req.method === "GET") return { "access-control-allow-origin": "*", vary: "origin" };
+  const ok = env.ALLOWED_ORIGINS.split(",").includes(origin) || /^https:\/\/([a-z0-9-]+\.)?suuru\.pages\.dev$/.test(origin);
   return { "access-control-allow-origin": ok ? origin : "null", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", vary: "origin" };
 }
 
