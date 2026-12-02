@@ -1,0 +1,16 @@
+# Suuru testnet worker: the real-price mirror (every minute) and demo gas for new demo wallets.
+# Testnet only. Its key (secret OPS_KEY) can only call SuuruOps.sync and SuuruOps.drip.
+name = "suuru-worker"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+KIT = "0x47A7AbFDA170100FC952B77f8E5A0C22275204b0"
+OPS = "0xd8Acf2Cb802C2C6e484D745175eef7BEf6111eC3"
+ALLOWED_ORIGINS = "https://suuru.iamalikex.tech,http://localhost:3000"
+
+[observability]
+enabled = true

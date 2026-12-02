@@ -1,0 +1,8 @@
+{
+  "name": "suuru-worker",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev --test-scheduled" },
+  "dependencies": { "viem": "2.21.54" },
+  "devDependencies": { "wrangler": "4.170.0" }
+}
