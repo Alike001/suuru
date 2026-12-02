@@ -1,26 +1,19 @@
-# Suuru on testnet (Reactive Lasna + Base Sepolia), deployed 2026-12-02
+# Suuru on testnet v2 (Reactive Lasna + Base Sepolia), deployed 2026-12-02
 
 | Contract | Network | Address |
 |---|---|---|
-| SuuruLauncher | Lasna | [0x5e4787871241C103850ecB7A458A6B104cE811e5](https://lasna.reactscan.net/address/0x5e4787871241C103850ecB7A458A6B104cE811e5) |
-| SuuruWatcher (implementation) | Lasna | 0x6d24BA9B08A016fcf2bBc1f07fA335079deD355D |
-| SuuruFactory | Base Sepolia | [0x830A9107E8805f0561C4DfBe2b4Be3e4068d8D2b](https://sepolia.basescan.org/address/0x830A9107E8805f0561C4DfBe2b4Be3e4068d8D2b) |
-| TestKit (testnet stocks, feeds, pools) | Base Sepolia | [0xd073048093Aa45a997ec22F6c93f3Ad7De42Ac4E](https://sepolia.basescan.org/address/0xd073048093Aa45a997ec22F6c93f3Ad7De42Ac4E) |
-| Suuru test dollar (tUSD, 6 decimals like USDG) | Base Sepolia | 0x23560C8c49fc5d7738FB12ecddF7F68A3A9372dC |
+| SuuruLauncher | Lasna | [0x9377e803eE4D607e4070Adc396c7022585A0fECd](https://lasna.reactscan.net/address/0x9377e803eE4D607e4070Adc396c7022585A0fECd) |
+| SuuruWatcher implementation | Lasna | 0xf1C06f39451A1ee107E24F4E7Ac2284aacE66a68 |
+| SuuruFactory | Base Sepolia | [0xAc9E8255295Dec1E47Ee511BA6d2392b22E80EA3](https://sepolia.basescan.org/address/0xAc9E8255295Dec1E47Ee511BA6d2392b22E80EA3) |
+| TestKit (5 stocks mirroring real Robinhood prices) | Base Sepolia | [0x47A7AbFDA170100FC952B77f8E5A0C22275204b0](https://sepolia.basescan.org/address/0x47A7AbFDA170100FC952B77f8E5A0C22275204b0) |
+| DemoStage (personal sandboxes) | Base Sepolia | [0x033176F640C3132316f595B7F962061c7aAb9ad9](https://sepolia.basescan.org/address/0x033176F640C3132316f595B7F962061c7aAb9ad9) |
+| Suuru test dollar (6 decimals, like USDG) | Base Sepolia | 0x44E53721e9127d06c5AA70BBDac5D7decED9D0B5 |
 
-Test stocks start at the real Robinhood Chainlink prices of 2 Dec 2026: NVDA $152.40, AAPL $351.09, TSLA $422.57, SPY $738.96, GME $25.76.
+v1 (first live owner, live stop-loss in 0.6 s) is recorded in testnet-v1.md.
 
-## First live owner
-- One transaction (start: vault + watcher fuel): [0x121f24518cfbb1e43fb06d3ec4d914289cd4bb3fe851a69086cc1317499dfb67](https://sepolia.basescan.org/tx/0x121f24518cfbb1e43fb06d3ec4d914289cd4bb3fe851a69086cc1317499dfb67)
-- Vault: 0x6e13aB8e3f75d65E3eAdcad440E8deb8A29A5428 (NVDA 40%, TSLA 30%, GME 10%, cash 20%)
-- Watcher born on Lasna about 5 s later at the predicted address: [0xa2473F8D2e1E084d2391984DEdb656CF922f5B12](https://lasna.reactscan.net/address/0xa2473F8D2e1E084d2391984DEdb656CF922f5B12)
-- Birth catch-up: watcher -> vault sync -> 3 Snapshot events -> watcher holds the real prices.
-- Live stop-loss (market OPEN): NVDA pool moved to $139.00 (-8.8% vs $152.40) in [0xff559e25...d278](https://sepolia.basescan.org/tx/0xff559e25083a7f01456ce9ecf1cda6a5548199d3c61f04b8e7f41a4956d2d278) (block 66560177); the vault sold 0.656 NVDA for $91.16 in [0x6f2b4ca2...c0c3](https://sepolia.basescan.org/tx/0x6f2b4ca20919917d6fa369947d4007e128c327cd1ed3e7e8512060c6be6fa0c3) (block 66560180): **3 blocks, about 0.6 s**.
-
-## Running by itself
-- Heartbeat: the watcher's ~17 min timer reached the vault unattended (lastAlive 18:04:12 UTC, 2 Dec).
-- Price mirror (`tools/mirror.py`): copies the real Robinhood mainnet traded prices (Uniswap v3 pools) and Chainlink
-  rounds into the test kit every minute. The test feeds only change when the real Chainlink round changes, so they
-  freeze at night and over weekends like the real ones. First pass: NVDA $152.77 traded / $152.40 real,
-  AAPL $351.67 / $351.09, TSLA $424.82 / $424.78, SPY $741.83 / $738.96, GME $25.68 / $25.76.
-- Honest limit: the mirror is a script on the builder's machine (a testnet stand-in; mainnet needs no mirror).
+## First live demo wallet
+- Sandbox step 1 (begin): [0xe991ed36...b761](https://sepolia.basescan.org/tx/0xe991ed3614d6770551b58982a12c4fe5b48a8f152ae9c47fe2c3fb2f90a1b761), 8.36M gas
+- Step 2 (finish: GME, play money, vault): [0x0e052e21...8672](https://sepolia.basescan.org/tx/0x0e052e21f22d1ee282449ec22087f9de0dbd3d23914f057fa590185f8a638672), 6.68M gas
+- Watcher born on Lasna about 7 s later: [0xfa540909851cA256f280a22B2e19BCFF6d638A81](https://lasna.reactscan.net/address/0xfa540909851cA256f280a22B2e19BCFF6d638A81); vault 0xB33F6bce4a150092541eb694a8fbE6ABdd4BF3B4, sandbox kit 0xB62A4C6e77b1e51E88188E2877BBc28232bA8C2E
+- The demo wallet crashed its own NVDA to $137.98 (-10% vs real $153.31): [0x6340ab09879321413b7979fd2c2bbaebf8a01b7a73530827102c74d856dccca0](https://sepolia.basescan.org/tx/0x6340ab09879321413b7979fd2c2bbaebf8a01b7a73530827102c74d856dccca0) (block 66583480)
+- Suuru's stop-loss sold 1.3045 sandbox NVDA for $179.89: [0xf0c9d414...da36](https://sepolia.basescan.org/tx/0xf0c9d414d5b19a6620e01c4536f065ecc1a792462277548e809660013629da36) (block 66583488): **8 blocks, 1.6 s**
