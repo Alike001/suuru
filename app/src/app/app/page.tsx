@@ -311,7 +311,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
   }, [load, net, actor.address]);
 
   if (!v) return <Skeleton className="h-96" />;
-  const closed = market !== "OPEN";
+  const closed = market === "CLOSED";
   return (
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
       <div className="space-y-5">
@@ -364,7 +364,7 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
   const { market } = useMood();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const closed = market !== "OPEN";
+  const closed = market === "CLOSED"; // after hours uses the weekday rules; only a closed market uses patience
   const nv = v.holdings.findIndex((h) => h.symbol === "NVDA");
   const gm = v.holdings.findIndex((h) => h.symbol === "GME");
   const doMove = async (label: string, i: number, factor: number) => {
@@ -385,7 +385,7 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
     <Card className="p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-medium">Try a scenario on your sandbox</h3>
-        <span className="text-[12px] text-ink-3">{closed ? "Market closed now: weekend rules apply" : "Market open now: weekday rules apply"}</span>
+        <span className="text-[12px] text-ink-3">{closed ? "Market closed now: weekend rules apply" : market === "EXTENDED" ? "After hours now: weekday rules apply" : "Market open now: weekday rules apply"}</span>
       </div>
       <div className="mt-3 grid gap-2 md:grid-cols-3">
         <Button variant="quiet" busy={busy === "Crash NVDA"} onClick={() => doMove("Crash NVDA", nv, closed ? 0.82 : 0.9)}>

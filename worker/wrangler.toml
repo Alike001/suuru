@@ -10,7 +10,7 @@ crons = ["* * * * *"]
 [vars]
 KIT = "0x47A7AbFDA170100FC952B77f8E5A0C22275204b0"
 OPS = "0xd8Acf2Cb802C2C6e484D745175eef7BEf6111eC3"
-ALLOWED_ORIGINS = "https://suuru.iamalikex.tech,http://localhost:3000"
+ALLOWED_ORIGINS = "https://suuru.iamalikex.tech,https://suuru.hammedoye10.workers.dev,http://localhost:3000"
 
 [observability]
 enabled = true

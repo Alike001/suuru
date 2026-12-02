@@ -41,7 +41,7 @@ function LiveRobinhood() {
         {err && <div className="py-6 text-[14px] text-ink-2">Could not reach the price feed. Retrying every 30 s.</div>}
         {!rows && !err && [0, 1, 2, 3, 4].map((k) => <Skeleton key={k} className="my-4 h-9" />)}
         {rows?.map((r) => (
-          <TruthMeter key={r.sym} symbol={r.sym} name={NAMES[r.sym]} traded={r.robinhood.traded} real={r.robinhood.real} realAt={r.robinhood.realAt} closed={market !== "OPEN"} />
+          <TruthMeter key={r.sym} symbol={r.sym} name={NAMES[r.sym]} traded={r.robinhood.traded} real={r.robinhood.real} realAt={r.robinhood.realAt} closed={market === "CLOSED"} />
         ))}
       </div>
       <div className="mt-2 text-[12px] text-ink-3">

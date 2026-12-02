@@ -1,0 +1,7 @@
+# The Suuru web app: static files only (Next.js static export in ../app/out). No server code, no secrets.
+name = "suuru"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "../app/out"
+not_found_handling = "404-page"
