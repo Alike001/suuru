@@ -23,7 +23,8 @@ contract TestToken {
     string public symbol;
     uint8 public immutable decimals;
     uint256 public totalSupply;
-    address public immutable minter;
+    address public immutable admin;
+    mapping(address => bool) public minter;
     mapping(address => uint256) public balanceOf;
     mapping(address => mapping(address => uint256)) public allowance;
 
@@ -34,11 +35,17 @@ contract TestToken {
         name = n;
         symbol = s;
         decimals = d;
-        minter = msg.sender;
+        admin = msg.sender;
+        minter[msg.sender] = true;
+    }
+
+    function setMinter(address m, bool on) external {
+        require(msg.sender == admin, "admin");
+        minter[m] = on;
     }
 
     function mint(address to, uint256 v) external {
-        require(msg.sender == minter, "minter");
+        require(minter[msg.sender], "minter");
         totalSupply += v;
         balanceOf[to] += v;
         emit Transfer(address(0), to, v);
@@ -123,11 +130,25 @@ contract TestKit {
     event StockAdded(uint256 indexed i, string symbol, address token, address feed, address pool);
     event Claimed(address indexed who);
 
-    constructor(IV3Factory v3_) {
+    address public registrar; // may let other kits mint this kit's dollar (the demo stage, for sandboxes)
+
+    /// @param usd_ zero for a new test dollar; a sandbox kit passes the shared kit's dollar (and must be let mint it)
+    constructor(IV3Factory v3_, TestToken usd_) {
         owner = msg.sender;
         operator = msg.sender;
         v3 = v3_;
-        usd = new TestToken("Suuru test dollar", "tUSD", 6);
+        usd = address(usd_) == address(0) ? new TestToken("Suuru test dollar", "tUSD", 6) : usd_;
+    }
+
+    function setRegistrar(address r) external {
+        require(msg.sender == owner, "owner");
+        registrar = r;
+    }
+
+    /// @notice Let `m` mint this kit's dollar (only works when this kit created the dollar).
+    function allowMinter(address m) external {
+        require(msg.sender == owner || msg.sender == registrar, "registrar");
+        usd.setMinter(m, true);
     }
 
     function count() external view returns (uint256) {
@@ -137,6 +158,18 @@ contract TestKit {
     function setOperator(address o) external {
         require(msg.sender == owner, "owner");
         operator = o;
+    }
+
+    function feedOf(uint256 i) external view returns (address) {
+        return address(stocks[i].feed);
+    }
+
+    function poolOf(uint256 i) external view returns (address) {
+        return stocks[i].pool;
+    }
+
+    function tokenOf(uint256 i) external view returns (address) {
+        return address(stocks[i].token);
     }
 
     /// @notice A new test stock at `price8`, with a full-range pool holding about `depthUsd` dollars a side.
@@ -181,12 +214,23 @@ contract TestKit {
     function claim() external {
         require(block.timestamp >= lastClaim[msg.sender] + 1 days, "tomorrow");
         lastClaim[msg.sender] = block.timestamp;
-        usd.mint(msg.sender, 1_000e6);
+        _give(msg.sender, 1_000e6, 100);
+        emit Claimed(msg.sender);
+    }
+
+    /// @notice The kit's owner (the demo stage, for a sandbox kit) hands out test money: `usd6` tUSD and `each`
+    ///         dollars of every stock.
+    function grant(address to, uint256 usd6, uint256 each) external {
+        require(msg.sender == owner, "owner");
+        _give(to, usd6, each);
+    }
+
+    function _give(address to, uint256 usd6, uint256 each) internal {
+        usd.mint(to, usd6);
         for (uint256 i; i < stocks.length; i++) {
             (, int256 p,,,) = stocks[i].feed.latestRoundData();
-            stocks[i].token.mint(msg.sender, 100e8 * 1e18 / uint256(p));
+            stocks[i].token.mint(to, each * 1e8 * 1e18 / uint256(p));
         }
-        emit Claimed(msg.sender);
     }
 
     function uniswapV3MintCallback(uint256 a0, uint256 a1, bytes calldata) external {

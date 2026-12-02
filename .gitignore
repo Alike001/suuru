@@ -19,3 +19,5 @@ out/
 deployments/mirror-state.json
 deployments/mirror-log.jsonl
 deployments/mirror.out
+app/.env.local
+app/.env*.local

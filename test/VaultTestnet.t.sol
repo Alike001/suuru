@@ -30,7 +30,7 @@ contract VaultTestnetTest is Test {
     function setUp() public {
         vm.createSelectFork("https://sepolia.base.org");
         vm.warp(WED);
-        kit = new TestKit(IV3Factory(V3));
+        kit = new TestKit(IV3Factory(V3), TestToken(address(0)));
         kit.addStock("NVDA", "test NVIDIA", 130_00000000, 5_000_000);
         kit.addStock("GME", "test GameStop", 25_00000000, 1_000_000);
 
@@ -41,7 +41,9 @@ contract VaultTestnetTest is Test {
             cat[i] = SuuruVault.Holding(address(t), pool, f, address(0), 500, 0, 0, false);
         }
         (syms[0], syms[1]) = ("NVDA", "GME");
-        fac = new SuuruFactory(SuuruVault.Chain(ROUTER, address(kit.usd()), PROXY, FAUCET), LAUNCHER, WIMPL, cat, syms);
+        fac = new SuuruFactory(
+            SuuruVault.Chain(ROUTER, address(kit.usd()), PROXY, FAUCET), LAUNCHER, WIMPL, cat, syms, address(0)
+        );
 
         vm.deal(me, 1 ether);
         vm.startPrank(me);

@@ -88,7 +88,7 @@ contract LoopTest is Test {
         vm.etch(address(Rx.SYS), address(m).code);
         sys = MockSystem(address(Rx.SYS));
 
-        kit = new TestKit(IV3Factory(V3));
+        kit = new TestKit(IV3Factory(V3), TestToken(address(0)));
         kit.addStock("NVDA", "test NVIDIA", 130_00000000, 5_000_000);
         kit.addStock("GME", "test GameStop", 25_00000000, 1_000_000);
         nvda247 = new TestFeed("NVDA (24/7) test witness");
@@ -107,7 +107,8 @@ contract LoopTest is Test {
             address(launcher),
             address(launcher.impl()),
             cat,
-            syms
+            syms,
+            address(0)
         );
         launcher.listen(address(fac));
 

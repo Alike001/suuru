@@ -4,7 +4,8 @@ pragma solidity ^0.8.29;
 import {Script, console2} from "forge-std/Script.sol";
 import {SuuruVault} from "../src/SuuruVault.sol";
 import {SuuruFactory} from "../src/SuuruFactory.sol";
-import {TestKit, IV3Factory} from "../src/testnet/TestKit.sol";
+import {TestKit, IV3Factory, TestToken} from "../src/testnet/TestKit.sol";
+import {DemoStage} from "../src/testnet/DemoStage.sol";
 
 /// Base Sepolia: the test kit (5 Robinhood-shaped stocks at their real prices) and the factory.
 /// Needs LAUNCHER and WATCHER_IMPL (the launcher on Lasna, deployed first) and PRICES (NVDA,AAPL,TSLA,SPY,GME, 8 dec).
@@ -23,7 +24,7 @@ contract DeployTestnet is Script {
         uint256[5] memory depth = [uint256(5_000_000), 2_000_000, 3_000_000, 2_000_000, 1_000_000];
 
         vm.startBroadcast();
-        TestKit kit = new TestKit(IV3Factory(V3));
+        TestKit kit = new TestKit(IV3Factory(V3), TestToken(address(0)));
         for (uint256 i; i < 5; i++) {
             kit.addStock(sym[i], name[i], p[i], depth[i]);
         }
@@ -34,14 +35,24 @@ contract DeployTestnet is Script {
             cat[i] = SuuruVault.Holding(t, pool, f, address(0), 500, 0, 0, false);
             syms[i] = sym[i];
         }
-        SuuruFactory fac = new SuuruFactory(SuuruVault.Chain(ROUTER, address(kit.usd()), PROXY, FAUCET), launcher, wimpl, cat, syms);
+        DemoStage stage = new DemoStage(IV3Factory(V3), kit);
+        kit.setRegistrar(address(stage));
+        SuuruFactory fac = new SuuruFactory(
+            SuuruVault.Chain(ROUTER, address(kit.usd()), PROXY, FAUCET), launcher, wimpl, cat, syms, address(stage)
+        );
+        stage.setFactory(fac);
         vm.stopBroadcast();
+        console2.log("STAGE", address(stage));
         console2.log("KIT", address(kit));
         console2.log("USD", address(kit.usd()));
         console2.log("FACTORY", address(fac));
     }
 
-    function _stock(TestKit kit, uint256 i) internal view returns (address t, address f, address pool, bool s0, string memory s) {
+    function _stock(TestKit kit, uint256 i)
+        internal
+        view
+        returns (address t, address f, address pool, bool s0, string memory s)
+    {
         (bool ok, bytes memory ret) = address(kit).staticcall(abi.encodeWithSignature("stocks(uint256)", i));
         require(ok);
         return abi.decode(ret, (address, address, address, bool, string));

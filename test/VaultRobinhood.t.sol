@@ -21,7 +21,7 @@ contract VaultRobinhoodTest is Test {
     function setUp() public {
         vm.createSelectFork("https://rpc.mainnet.chain.robinhood.com");
         (SuuruVault.Chain memory c, SuuruVault.Holding[] memory cat, string[] memory syms) = RobinhoodMainnet.config();
-        fac = new SuuruFactory(c, address(0x1A0), address(0x1A1), cat, syms); // launcher/impl: address only here
+        fac = new SuuruFactory(c, address(0x1A0), address(0x1A1), cat, syms, address(0)); // launcher/impl: address only here
         uint8[] memory picks = new uint8[](3);
         uint16[] memory t = new uint16[](3);
         (picks[0], picks[1], picks[2]) = (0, 2, 3); // NVDA, TSLA, SPY
