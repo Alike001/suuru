@@ -330,3 +330,9 @@ export async function readHeartbeats(net: Network, vault: Address) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return logs.map((l: any) => Number(l.args.at));
 }
+
+/** The factory's stock list (token addresses in the order of SYMBOLS). Works on testnet and mainnet. */
+export async function catalogTokens(net: Network) {
+  const cat = await originClient(net).readContract({ address: net.factory!, abi: factoryAbi, functionName: "catalog" });
+  return cat.map((h, i) => ({ i, token: h.token, pool: h.pool, feed: h.feed }));
+}

@@ -7,10 +7,10 @@ import { useAccount, useSwitchChain, useWalletClient } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
 import { useNetwork } from "@/components/network";
 import { useMood } from "@/components/mood";
-import { Button, Card, Pill, Skeleton, ago, short, usd } from "@/components/ui";
+import { Button, Card, Pill, Skeleton, ago, short, usd, useConfirm } from "@/components/ui";
 import { FuelGauge, TrailCard, TruthMeter } from "@/components/signature";
 import { NAMES, SYMBOLS, type Network } from "@/config/networks";
-import { explorer, kitStocks, originClient, readTrail, readVault, readWatcher, vaultOf, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
+import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, vaultOf, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
 import {
   claimKit, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, sandboxOf, setAgent, setPaused, startVault, withdrawAll,
 } from "@/lib/actions";
@@ -71,14 +71,16 @@ export default function AppPage() {
           <span>{net.blurb}</span>
         </div>
       )}
-      {net.key === "testnet" && actor.needsConnect && (
+      {net.key !== "demo" && actor.needsConnect && (
         <Card className="p-8 text-center">
-          <h2 className="serif text-[32px]">Connect a wallet for testnet</h2>
-          <p className="mx-auto mt-2 max-w-md text-ink-2">Base Sepolia, test stocks that follow real Robinhood prices. Or switch to Demo above to try without a wallet.</p>
+          <h2 className="serif text-[32px]">Connect a wallet for {net.key === "mainnet" ? "mainnet" : "testnet"}</h2>
+          <p className="mx-auto mt-2 max-w-md text-ink-2">
+            {net.key === "mainnet" ? "Robinhood Chain, real stock tokens, watched by Reactive Network. You never need REACT." : "Base Sepolia, test stocks that follow real Robinhood prices."} Or switch to Demo above to try without a wallet.
+          </p>
           <Button className="mt-5" onClick={() => open()}>Connect wallet</Button>
         </Card>
       )}
-      {net.key === "testnet" && actor.wrongChain && (
+      {net.key !== "demo" && actor.wrongChain && (
         <Card className="mb-4 flex items-center justify-between p-4">
           <span>Your wallet is on another network.</span>
           <Button variant="quiet" onClick={() => switchChain({ chainId: net.chain.id })}>Switch to {net.chain.name}</Button>
@@ -88,7 +90,7 @@ export default function AppPage() {
       {net.key === "demo" && (vault === null || onboarding) && (
         <DemoOnboarding onStart={() => setOnboarding(true)} onDone={() => { setOnboarding(false); refresh(); }} />
       )}
-      {net.key === "testnet" && vault === null && actor.address && <TestnetOnboarding actor={actor} onDone={refresh} />}
+      {net.key !== "demo" && vault === null && actor.address && <TestnetOnboarding actor={actor} onDone={refresh} />}
       {vault && actor.address && !onboarding && <Dashboard net={net} vaultAddr={vault} actor={actor} />}
     </main>
   );
@@ -252,9 +254,11 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
   const start = () =>
     go("start", async () => {
       const w = actor.wallet!;
-      await startVault(net, w, picks, picks.map((i) => (weights[i] || 0) * 100), 1_000_000_000_000_000n, 2_000_000_000_000_000n);
+      // testnet: 0.001 ETH of callback fuel + 0.002 tank; mainnet: 0.00002 ETH of callback fuel (Robinhood gas is cheap)
+      const main = net.key === "mainnet";
+      await startVault(net, w, picks, picks.map((i) => (weights[i] || 0) * 100), main ? 20_000_000_000_000n : 1_000_000_000_000_000n, main ? 0n : 2_000_000_000_000_000n);
       const v = (await vaultOf(net, actor.address!))!;
-      const stocks = await kitStocks(net, net.kit!);
+      const stocks = await catalogTokens(net);
       const c = originClient(net);
       for (const t of [...picks.map((i) => stocks[i].token), net.usd!]) {
         const bal = await c.readContract({ address: t, abi: tokenAbi, functionName: "balanceOf", args: [actor.address!] });
@@ -264,13 +268,19 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
     });
   return (
     <Card className="p-6 md:p-8">
-      <h1 className="serif text-[40px] leading-tight">Start Suuru on testnet</h1>
-      <p className="mt-2 text-ink-2">Test stocks follow real Robinhood prices every minute. Your watcher&apos;s fuel on Reactive is sponsored.</p>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Button variant="quiet" busy={busy === "claim"} onClick={() => go("claim", () => claimKit(net, actor.wallet!))}>
-          1 · Get a test kit ($1,000 + $100 of each stock)
-        </Button>
-      </div>
+      <h1 className="serif text-[40px] leading-tight">Start Suuru on {net.key === "mainnet" ? "Robinhood Chain" : "testnet"}</h1>
+      <p className="mt-2 text-ink-2">
+        {net.key === "mainnet"
+          ? "Real stock tokens. Hold USDG and the stocks you pick in this wallet: Suuru moves them into your own vault. Your watcher's fuel on Reactive is sponsored: you never need REACT. Not audited: small amounts only."
+          : "Test stocks follow real Robinhood prices every minute. Your watcher's fuel on Reactive is sponsored."}
+      </p>
+      {net.kit && (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Button variant="quiet" busy={busy === "claim"} onClick={() => go("claim", () => claimKit(net, actor.wallet!))}>
+            1 · Get a test kit ($1,000 + $100 of each stock)
+          </Button>
+        </div>
+      )}
       <div className="mt-6 font-medium">2 · Your basket (the rest stays cash)</div>
       <div className="mt-3 grid gap-2 md:grid-cols-5">
         {SYMBOLS.map((s, i) => (
@@ -596,6 +606,7 @@ function LeashCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
 
 function OwnerCard({ net, v, actor, onDone }: { net: Network; v: VaultState; actor: ReturnType<typeof useActor>; onDone: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [dialog, ask] = useConfirm();
   const [wallet, setWallet] = useState<{ token: Address; symbol: string; bal: bigint; dec: number }[]>([]);
   useEffect(() => {
     if (!actor.address) return;
@@ -611,6 +622,7 @@ function OwnerCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
   };
   return (
     <Card className="p-7">
+      {dialog}
       <h3 className="font-medium">Yours, always</h3>
       <p className="mt-1 text-[13px] text-ink-2">No admin, no upgrade. Pause the rules or take everything out at any time, even without this website.</p>
       {wallet.length > 0 && (
@@ -636,8 +648,13 @@ function OwnerCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
           variant="ghost"
           busy={busy === "withdraw"}
           disabled={!actor.wallet || v.total === 0n}
-          onClick={() => {
-            if (!confirm(`Move everything (${usd(v.total)}) from your vault back to your wallet? Suuru will have nothing left to look after until you put it back.`)) return;
+          onClick={async () => {
+            const ok = await ask({
+              title: "Move everything to your wallet?",
+              body: <>All {usd(v.total)} leaves your vault for your own wallet. Suuru will have nothing to look after until you put it back. You can do that any time from this page.</>,
+              confirm: "Move everything",
+            });
+            if (!ok) return;
             run("withdraw", async () => {
               for (const h of v.holdings) if (h.balance > 0n) await withdrawAll(net, actor.wallet!, v.address, h.token);
               if (v.cash > 0n) await withdrawAll(net, actor.wallet!, v.address, net.usd!);
@@ -647,7 +664,18 @@ function OwnerCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
           Withdraw everything
         </Button>
         {net.key === "demo" && (
-          <Button variant="ghost" onClick={() => { if (confirm("Forget this demo wallet? Its play money stays on testnet.")) { forgetDemo(); location.reload(); } }}>
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              const ok = await ask({
+                title: "Start the demo again?",
+                body: "This browser forgets its demo wallet and makes a new one with a fresh sandbox. The old play money stays on testnet.",
+                confirm: "Start again",
+                danger: true,
+              });
+              if (ok) { forgetDemo(); location.reload(); }
+            }}
+          >
             Reset demo
           </Button>
         )}

@@ -20,9 +20,17 @@ new round, so the test feeds freeze when the real ones freeze.
 
 ## Mainnet
 
-The same contracts, configured with the official Robinhood token list, Chainlink's Robinhood feeds, USDG and Uniswap on Robinhood
-Chain. They are proven on a copy of Robinhood Chain mainnet (buying and selling real NVDA, TSLA and SPY). The mainnet launcher and
-factory go live with the first funded deployment.
+Live since 3 Dec 2026: the same contracts, configured with the official Robinhood token list, Chainlink's Robinhood feeds, USDG and
+Uniswap on Robinhood Chain, with the launcher on Reactive mainnet.
+
+The route nobody could check from outside is **proven**: the first mainnet vault's watcher was born on Reactive mainnet about 4 seconds
+after the start, on sponsored fuel, and its first call landed on Robinhood Chain about 8 seconds after the start
+([tx 0x953e4bc7…](https://robinhoodchain.blockscout.com/tx/0x953e4bc720ef199136fe7073ec7e2ea90f353ec1d349411d39ccba21098f82ea)).
+
+| Contract | Address |
+|---|---|
+| Factory (Robinhood Chain) | `0x56eAE65851F641B2065c74A4e49e111cA1f42f4c` |
+| Launcher (Reactive mainnet) | `0x56eAE65851F641B2065c74A4e49e111cA1f42f4c` |
 
 Mainnet and testnet never mix: each runs its own launcher and watchers on its own Reactive network.
 
