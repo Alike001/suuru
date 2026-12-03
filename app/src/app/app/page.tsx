@@ -12,7 +12,8 @@ import { FuelGauge, TrailCard, TruthMeter } from "@/components/signature";
 import { NAMES, SYMBOLS, type Network } from "@/config/networks";
 import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, vaultOf, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
 import {
-  claimKit, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, sandboxOf, setAgent, setPaused, startVault, withdrawAll,
+  claimKit, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, startVault, watchToken, withdrawAll,
+  DEFAULT_RULES,
 } from "@/lib/actions";
 import { tokenAbi } from "@/abi";
 
@@ -240,6 +241,11 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hint) return;
+    const id = setTimeout(() => setHint(null), 5000);
+    return () => clearTimeout(id);
+  }, [hint]);
   const total = picks.reduce((a, i) => a + (weights[i] || 0), 0);
   const go = async (what: string, f: () => Promise<unknown>) => {
     setBusy(what);
@@ -255,17 +261,26 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
   const start = () =>
     go("start", async () => {
       const w = actor.wallet!;
-      // testnet: 0.001 ETH of callback fuel + 0.002 tank; mainnet: 0.00002 ETH of callback fuel (Robinhood gas is cheap)
-      const main = net.key === "mainnet";
-      await startVault(net, w, picks, picks.map((i) => (weights[i] || 0) * 100), main ? 20_000_000_000_000n : 1_000_000_000_000_000n, main ? 0n : 2_000_000_000_000_000n);
-      const v = (await vaultOf(net, actor.address!))!;
+      // 1) move the chosen tokens and the dollars to the vault's address first (it is known before the vault exists),
+      //    so the vault is born full and Suuru never sees a half-funded vault (problem #28).
+      const v = await predictVault(net, actor.address!);
       const stocks = await catalogTokens(net);
       const c = originClient(net);
       for (const t of [...picks.map((i) => stocks[i].token), net.usd!]) {
         const bal = await c.readContract({ address: t, abi: tokenAbi, functionName: "balanceOf", args: [actor.address!] });
         if (bal > 0n) await deposit(net, w, t, v, bal);
       }
+      // 2) then start: the vault is created at that address, already holding everything
+      const main = net.key === "mainnet";
+      await startVault(net, w, picks, picks.map((i) => (weights[i] || 0) * 100), main ? 20_000_000_000_000n : 1_000_000_000_000_000n, main ? 0n : 2_000_000_000_000_000n);
       onDone();
+    });
+  const addToWallet = () =>
+    go("watch", async () => {
+      const stocks = await catalogTokens(net);
+      await watchToken(actor.wallet!, net.usd!, net.usdSymbol, 6);
+      for (const s of stocks) await watchToken(actor.wallet!, s.token, SYMBOLS[s.i], 18);
+      setHint("Your wallet can now show tUSD and the five stocks by name.");
     });
   return (
     <Card className="p-6 md:p-8">
@@ -286,7 +301,10 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
             </Button>
           </div>
           <p className="text-[13px] text-ink-3">
-            Already have Base Sepolia ETH? Skip step 1. Both are free play money, once per wallet per day.
+            Already have Base Sepolia ETH? Skip step 1. Both are free play money, once per wallet per day.{" "}
+            <button className="underline decoration-dotted underline-offset-2 hover:text-ink" onClick={addToWallet} disabled={busy === "watch"}>
+              Show these tokens by name in my wallet
+            </button>
           </p>
           {hint && <p className="land text-[14px] text-truth">{hint}</p>}
         </div>
@@ -312,8 +330,8 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
         {total}% in stocks, {Math.max(0, 100 - total)}% cash. Rules: the defaults (stop-loss 8% open / 15% + 30 min closed, squeeze +20% sells 25%).
       </div>
       <p className="mt-6 text-[13px] text-ink-3">
-        Your wallet will ask you to confirm a few transactions: one to start, then one to move each token into your vault. Suuru only looks
-        after what is inside the vault, never your wallet.
+        Your wallet will ask you to confirm one transaction per token (moving it to your vault&apos;s address), then one to start: the vault
+        is born already holding everything. Suuru only looks after what is inside the vault, never your wallet.
       </p>
       <Button className="mt-3" busy={busy === "start"} disabled={!picks.length || total > 100 || !actor.wallet} onClick={start}>
         {net.kit ? "4" : "2"} · Start Suuru and move my {net.kit ? "kit" : "tokens"} into the vault
@@ -402,7 +420,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
 
       <div className="space-y-8">
         <WatcherCard net={net} v={v} w={w} />
-        <RulesCard v={v} />
+        <RulesCard net={net} v={v} actor={actor} onDone={load} />
         <LeashCard net={net} v={v} actor={actor} onDone={load} />
         <OwnerCard net={net} v={v} actor={actor} onDone={load} />
       </div>
@@ -454,6 +472,11 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const closed = market === "CLOSED"; // after hours uses the weekday rules; only a closed market uses patience
+  useEffect(() => {
+    if (!msg) return;
+    const id = setTimeout(() => setMsg(null), 8000);
+    return () => clearTimeout(id);
+  }, [msg]);
   const nv = v.holdings.findIndex((h) => h.symbol === "NVDA");
   const gm = v.holdings.findIndex((h) => h.symbol === "GME");
   const doMove = async (label: string, i: number, factor: number) => {
@@ -568,8 +591,16 @@ function CheckWatcher({ net, rc }: { net: Network; rc: Address }) {
   );
 }
 
-function RulesCard({ v }: { v: VaultState }) {
+function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; actor: ReturnType<typeof useActor>; onDone: () => void }) {
   const r = v.rules;
+  const [edit, setEdit] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [f, setF] = useState({
+    stopOpen: r.stopOpenBps / 100, stopClosed: r.stopClosedBps / 100, patience: Math.round(r.patience / 60), squeeze: r.squeezeBps / 100,
+    squeezeSell: r.squeezeSellBps / 100, buyBack: r.buyBack, drift: r.driftBps / 100, perAction: Number(r.perActionCap) / 1e6,
+    perDay: Number(r.perDayCap) / 1e6, cooldown: Math.round(r.cooldown / 60), slippage: r.slippageBps / 100,
+  });
   const rows = [
     ["Stop-loss, market open", `${r.stopOpenBps / 100}% below the real-price high`],
     ["Stop-loss, market closed", `${r.stopClosedBps / 100}% below the last real close, lasting ${Math.round(r.patience / 60)} min`],
@@ -577,17 +608,83 @@ function RulesCard({ v }: { v: VaultState }) {
     ["Rebalance", `when a holding is ${r.driftBps / 100}% off target`],
     ["Caps", `${usd(r.perActionCap)} per action, ${usd(r.perDayCap)} per day, ${Math.round(r.cooldown / 60)} min apart`],
   ];
+  const problem =
+    f.stopOpen <= 0 || f.stopOpen >= 100 ? "The open-market stop-loss must be between 0 and 100%." :
+    f.stopClosed < f.stopOpen || f.stopClosed >= 100 ? "The closed-market stop-loss must be at least as deep as the open one." :
+    f.patience > 1440 ? "Patience can be at most a day." :
+    f.squeeze <= 0 || f.squeezeSell > 100 ? "Check the squeeze numbers." :
+    f.drift <= 0 || f.drift >= 100 ? "The rebalance band must be between 0 and 100%." :
+    f.slippage > 10 ? "Slippage can be at most 10%." :
+    f.perAction <= 0 || f.perDay < f.perAction ? "The daily cap must be at least the per-action cap." :
+    f.cooldown > 1440 ? "The cooldown can be at most a day." : null;
+  const save = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await setRules(net, actor.wallet!, v.address, {
+        ...DEFAULT_RULES,
+        stopOpenBps: Math.round(f.stopOpen * 100), stopClosedBps: Math.round(f.stopClosed * 100), patience: Math.round(f.patience * 60),
+        squeezeBps: Math.round(f.squeeze * 100), squeezeSellBps: Math.round(f.squeezeSell * 100), buyBack: f.buyBack, driftBps: Math.round(f.drift * 100),
+        perActionCap: BigInt(Math.round(f.perAction * 1e6)), perDayCap: BigInt(Math.round(f.perDay * 1e6)), cooldown: Math.round(f.cooldown * 60),
+        slippageBps: Math.round(f.slippage * 100),
+      });
+      setEdit(false);
+      onDone();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message.split("\n")[0] : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const num = (k: keyof typeof f, label: string, unit: string, help: string) => (
+    <label className="block">
+      <span className="text-[13px] text-ink-3">{label}</span>
+      <span className="mt-1 flex items-center gap-2">
+        <input type="number" min={0} step="any" value={f[k] as number} onChange={(e) => setF((x) => ({ ...x, [k]: Number(e.target.value) }))} className="num h-9 w-24 rounded-[6px] border border-border bg-raised px-2 text-[14px]" />
+        <span className="text-[13px] text-ink-2">{unit}</span>
+      </span>
+      <span className="mt-1 block text-[12px] text-ink-3">{help}</span>
+    </label>
+  );
   return (
     <Card className="p-7">
-      <h3 className="font-medium">Your rules</h3>
-      <dl className="mt-3 space-y-2.5 text-[14px]">
-        {rows.map(([k, val]) => (
-          <div key={k}>
-            <dt className="text-ink-3">{k}</dt>
-            <dd>{val}</dd>
+      <div className="flex items-center justify-between">
+        <h3 className="font-medium">Your rules</h3>
+        {!edit && <Button variant="ghost" disabled={!actor.wallet} onClick={() => setEdit(true)}>Edit</Button>}
+      </div>
+      {!edit ? (
+        <dl className="mt-3 space-y-2.5 text-[14px]">
+          {rows.map(([k, val]) => (
+            <div key={k}>
+              <dt className="text-ink-3">{k}</dt>
+              <dd>{val}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <div className="mt-4 space-y-5">
+          <p className="text-[13px] text-ink-2">One set of rules for every stock in this vault. Your watcher on Reactive picks up the change within seconds.</p>
+          {num("stopOpen", "Stop-loss while the market is open", "% fall", "Sell when the price falls this far below its real-price high.")}
+          {num("stopClosed", "Stop-loss while the market is closed", "% fall", "Weekends and nights: only a fall at least this deep counts.")}
+          {num("patience", "…and it must last", "minutes", "Patience: a fake crash usually bounces back within this time.")}
+          {num("squeeze", "Squeeze sale while closed", "% above", "If the token trades this far above the real price…")}
+          {num("squeezeSell", "…sell this share", "%", "…sell this much of the holding to the people overpaying.")}
+          <label className="flex items-center gap-2 text-[14px]">
+            <input type="checkbox" checked={f.buyBack} onChange={(e) => setF((x) => ({ ...x, buyBack: e.target.checked }))} /> Buy it back when the market reopens
+          </label>
+          {num("drift", "Rebalance band", "% off target", "Rebalance only when a holding drifts this far from its target.")}
+          {num("perAction", "Most per action", "$", "No single action moves more than this.")}
+          {num("perDay", "Most per day", "$", "Never more than this in one day.")}
+          {num("cooldown", "Time between actions", "minutes", "A pause after every action.")}
+          {num("slippage", "Worst price accepted", "%", "Refuse a trade more than this worse than the price Suuru saw.")}
+          {problem && <p className="text-[13px] text-loss">{problem}</p>}
+          {err && <p className="text-[13px] text-loss">{err}</p>}
+          <div className="flex gap-2">
+            <Button busy={busy} disabled={!!problem} onClick={save}>Save rules</Button>
+            <Button variant="ghost" onClick={() => setEdit(false)}>Cancel</Button>
           </div>
-        ))}
-      </dl>
+        </div>
+      )}
       {v.window.open && <p className="mt-3 text-[13px] text-reactive">A closed window is open since {new Date(v.window.closedAt * 1000).toLocaleString()}: the weekend report arrives after the reopen.</p>}
     </Card>
   );

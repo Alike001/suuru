@@ -30,3 +30,4 @@ Each row is something that actually happened to us, with evidence. Keep adding. 
 | 25 | A user pressed Withdraw everything and the vault looked broken ($0) | user screenshot | Confirm dialog, withdrawals in the trail, wallet balance shown, Put it back |
 | 26 | (Resolved) Is the Robinhood Chain callback route live? Unverifiable from outside | mainnet start 2026-12-03 | Proven: watcher born in ~4 s on Reactive mainnet, first callback delivered on Robinhood in ~8 s (tx 0x953e4bc7) |
 | 27 | Forge budgets 2x the gas price; with a tiny balance the deploy fails the balance check, and Robinhood base fee drifts above a pinned price | factory deploy | Pin --with-gas-price at base fee + 5% |
+| 28 | Funding a new vault token by token let a timer tick rebalance a half-funded vault (it sold NVDA because NVDA was 100% of what had arrived) | user test on testnet, 2026-12-03 | The app moves tokens to the predicted vault address first, then starts: the vault is born full |

@@ -116,3 +116,20 @@ export const setPaused = (net: Network, w: WalletClient, vault: Address, on: boo
 
 export const withdrawAll = (net: Network, w: WalletClient, vault: Address, token: Address) =>
   send(net, w, { address: vault, abi: vaultAbi, functionName: "withdraw", args: [token, 2n ** 256n - 1n] } as never);
+
+/** The vault's address before it exists (CREATE2): funds can arrive first, so the vault is born full. */
+export async function predictVault(net: Network, owner: Address): Promise<Address> {
+  return originClient(net).readContract({ address: net.factory!, abi: factoryAbi, functionName: "predictVault", args: [owner] });
+}
+
+export const setRules = (net: Network, w: WalletClient, vault: Address, r: typeof DEFAULT_RULES) =>
+  send(net, w, { address: vault, abi: vaultAbi, functionName: "setRules", args: [r] } as never);
+
+/** Ask the wallet to show a token by name (EIP-747). Returns false if the wallet declines. */
+export async function watchToken(w: WalletClient, address: Address, symbol: string, decimals: number) {
+  try {
+    return await w.watchAsset({ type: "ERC20", options: { address, symbol: symbol.slice(0, 11), decimals } });
+  } catch {
+    return false;
+  }
+}
