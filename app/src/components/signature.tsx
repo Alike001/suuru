@@ -75,7 +75,7 @@ export function TrailCard({ t, net, fresh }: { t: Trail; net: Network; fresh?: b
         <div className="font-medium">{t.title}</div>
         <div className="flex items-center gap-2">
           {t.seconds !== undefined && <Pill tone="accent">+{t.seconds.toFixed(1)} s</Pill>}
-          <Pill tone={tone}>{t.kind === "withheld" ? "patience" : t.kind === "skipped" ? "double-checked" : t.kind === "moved" ? "by you" : t.kind}</Pill>
+          <Pill tone={tone}>{t.kind === "withheld" ? "held back" : t.kind === "skipped" ? "double-checked" : t.kind === "moved" ? "by you" : t.kind}</Pill>
         </div>
       </div>
       <ol className="mt-3 space-y-0">
