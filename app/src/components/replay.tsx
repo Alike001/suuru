@@ -14,9 +14,7 @@ type Replay = {
   source: string;
 };
 
-const W = 900;
-const H = 300;
-const PAD = { l: 48, r: 16, t: 20, b: 34 };
+const PAD = { l: 44, r: 14, t: 20, b: 34 };
 const fmtT = (t: number) =>
   new Date(t * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
 
@@ -26,6 +24,16 @@ export function WeekendReplay() {
   const [p, setP] = useState(0); // 0..1 progress
   const [playing, setPlaying] = useState(false);
   const raf = useRef<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(900);
+  const H = W < 560 ? 260 : 300;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(300, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [d]);
 
   useEffect(() => {
     fetch("/replay/nvda-2026-11-20.json").then((r) => r.json()).then(setD).catch(() => {});
@@ -41,7 +49,7 @@ export function WeekendReplay() {
     const x = (t: number) => PAD.l + ((t - t0) / (t1 - t0)) * (W - PAD.l - PAD.r);
     const y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
     return { t0, t1, lo, hi, x, y };
-  }, [d]);
+  }, [d, W, H]);
 
   const play = () => {
     if (!d) return;
@@ -90,7 +98,8 @@ export function WeekendReplay() {
         </Button>
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-6 w-full" role="img" aria-label="NVDA token price over the weekend vs the frozen real price">
+      <div ref={box} className="mt-6 w-full">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label="NVDA token price over the weekend vs the frozen real price">
         {[geo.lo, (geo.lo + geo.hi) / 2, geo.hi].map((v) => (
           <g key={v}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--hairline)" />
@@ -98,7 +107,7 @@ export function WeekendReplay() {
           </g>
         ))}
         <rect x={x(t0)} y={PAD.t} width={x(closeT) - x(t0)} height={H - PAD.t - PAD.b} fill="var(--reactive)" opacity="0.05" />
-        <text x={x(t0) + 8} y={H - 12} fontSize="11" fill="var(--text-3)">Market closed: Fri 8 pm → Sun 8 pm (New York)</text>
+        <text x={x(t0) + 8} y={H - 12} fontSize="11" fill="var(--text-3)">{W < 560 ? "Market closed" : "Market closed: Fri 8 pm → Sun 8 pm (New York)"}</text>
         <text x={x(closeT) + 8} y={H - 12} fontSize="11" fill="var(--text-3)">Reopened</text>
         <path d={realPath} fill="none" stroke="var(--truth)" strokeWidth="2" strokeDasharray="6 5" />
         <path d={path} fill="none" stroke="var(--text)" strokeWidth="1.4" opacity="0.85" />
@@ -116,6 +125,7 @@ export function WeekendReplay() {
           </g>
         )}
       </svg>
+      </div>
 
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-2">
         <span><span className="mr-1.5 inline-block h-[2px] w-5 bg-ink align-middle" />Token price on Robinhood Chain ({d.trades.toLocaleString()} real trades)</span>

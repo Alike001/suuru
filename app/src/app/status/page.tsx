@@ -66,7 +66,7 @@ export default function Status() {
           <h2 className="font-medium">Launcher on {n.reactive.name}</h2>
           {launcher && <Pill tone={Number(formatEther(launcher.pot)) < 10 ? "loss" : "truth"}>{Number(formatEther(launcher.pot)) < 10 ? "sponsor pot low" : "sponsor pot healthy"}</Pill>}
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-y-2 text-[14px] md:grid-cols-4">
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[14px] md:grid-cols-4">
           <dt className="text-ink-3">Watchers born</dt><dd className="num">{launcher ? String(launcher.launched) : "…"}</dd>
           <dt className="text-ink-3">Sponsor pot</dt><dd className="num">{launcher ? `${Number(formatEther(launcher.pot)).toFixed(2)} ${n.reactive.nativeCurrency.symbol}` : "…"}</dd>
           <dt className="text-ink-3">Birth fuel</dt><dd className="num">{launcher ? formatEther(launcher.birth) : "…"}</dd>
@@ -99,9 +99,9 @@ export default function Status() {
         <h2 className="font-medium">Contracts ({n.label})</h2>
         <ul className="num mt-3 space-y-1.5 text-[13px]">
           {[["Factory", n.factory, false], ["Demo stage", n.stage, false], ["Test kit", n.kit, false], ["Launcher", n.launcher, true]].filter(([, a]) => a).map(([k, a, r]) => (
-            <li key={k as string} className="flex justify-between gap-3">
+            <li key={k as string} className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-3">
               <span className="text-ink-3">{k as string}</span>
-              <a className="underline decoration-dotted" target="_blank" rel="noreferrer" href={r ? explorer.raddr(n, a as string) : explorer.addr(n, a as string)}>{a as string}</a>
+              <a className="break-all underline decoration-dotted" target="_blank" rel="noreferrer" href={r ? explorer.raddr(n, a as string) : explorer.addr(n, a as string)}>{a as string}</a>
             </li>
           ))}
         </ul>

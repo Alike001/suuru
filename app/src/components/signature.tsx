@@ -31,12 +31,12 @@ export function TruthMeter({
   const pos = 50 + Math.max(-48, Math.min(48, (gap / Math.max(abs, 1)) * span));
   return (
     <div className="py-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <div className="flex items-baseline gap-2">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-medium">{symbol}</span>
           {name && <span className="text-[13px] text-ink-3">{name}</span>}
         </div>
-        <div className="num text-[13px]">
+        <div className="num shrink-0 text-[13px]">
           <span className="text-ink">{price(traded)}</span>
           <span className="text-ink-3"> traded · </span>
           <span className="text-truth">{price(real)}</span>

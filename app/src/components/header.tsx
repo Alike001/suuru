@@ -72,12 +72,18 @@ export function Header() {
           <Link className="rounded-[6px] px-2 py-1 hover:text-ink" href="/docs/">Docs</Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <span className="hidden lg:inline-flex">
+          <span className="hidden md:inline-flex">
             <MarketPill />
           </span>
           <NetworkSwitch />
           <Connect />
         </div>
+      </div>
+      <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 pb-2 text-[14px] text-ink-2 md:hidden">
+        <Link className="rounded-[6px] px-2 py-1 hover:text-ink" href="/app/">App</Link>
+        <Link className="rounded-[6px] px-2 py-1 hover:text-ink" href="/status/">Status</Link>
+        <Link className="rounded-[6px] px-2 py-1 hover:text-ink" href="/docs/">Docs</Link>
+        <span className="ml-auto shrink-0"><MarketPill /></span>
       </div>
     </header>
   );
