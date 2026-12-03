@@ -569,7 +569,7 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
         A <b className="text-ink-2">real crash</b> moves both the real price and the token. A <b className="text-ink-2">fake crash</b> dumps only the
         trading pool, as a manipulator would. {closed
           ? "The market is closed now: Suuru needs a deep fall that lasts before it sells, and sells into squeezes."
-          : "The market is open now: Suuru sells a real 8% fall, refuses a pool that falls alone, and ignores squeezes."}
+          : `The market is ${market === "OPEN" ? "open" : "in after hours"} now, so the weekday rules apply: Suuru sells a real 8% fall, refuses a pool that falls alone, and ignores squeezes.`}
       </p>
       {msg && <p className="mt-2 text-[14px]">{msg}</p>}
     </Card>
@@ -658,7 +658,7 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
     perDay: Number(r.perDayCap) / 1e6, cooldown: Math.round(r.cooldown / 60), slippage: r.slippageBps / 100,
   });
   const rows = [
-    ["Stop-loss, market open", `${r.stopOpenBps / 100}% below the real-price high`],
+    ["Stop-loss, market open or after hours", `${r.stopOpenBps / 100}% below the real-price high`],
     ["Stop-loss, market closed", `${r.stopClosedBps / 100}% below the last real close, lasting ${Math.round(r.patience / 60)} min`],
     ["Squeeze sale (closed only)", `${r.squeezeBps / 100}% above the real close: sell ${r.squeezeSellBps / 100}%${r.buyBack ? ", buy back at the reopen" : ""}`],
     ["Rebalance", `when a holding is ${r.driftBps / 100}% off target`],
@@ -720,8 +720,8 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
       ) : (
         <div className="mt-4 space-y-5">
           <p className="text-[13px] text-ink-2">One set of rules for every stock in this vault. Your watcher on Reactive picks up the change within seconds.</p>
-          {num("stopOpen", "Stop-loss while the market is open", "% fall", "Sell when the price falls this far below its real-price high.")}
-          {num("stopClosed", "Stop-loss while the market is closed", "% fall", "Weekends and nights: only a fall at least this deep counts.")}
+          {num("stopOpen", "Stop-loss while the market is open or in after hours", "% fall", "Sell when the price falls this far below its real-price high.")}
+          {num("stopClosed", "Stop-loss while the market is closed (nights, weekends, holidays)", "% fall", "Only a fall at least this deep counts, and it must last (below).")}
           {num("patience", "…and it must last", "minutes", "Patience: a fake crash usually bounces back within this time.")}
           {num("squeeze", "Squeeze sale while closed", "% above", "If the token trades this far above the real price…")}
           {num("squeezeSell", "…sell this share", "%", "…sell this much of the holding to the people overpaying.")}

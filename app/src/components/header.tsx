@@ -17,11 +17,11 @@ export function MarketPill() {
   const label = market === "OPEN" ? "Market open" : market === "EXTENDED" ? "After hours" : "Market closed";
   const verb = next.to === "OPEN" ? "opens" : next.to === "CLOSED" ? "closes" : market === "OPEN" ? "closes" : "after hours";
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-border bg-raised px-3 h-8 text-[13px]" title="US stock market, New York time, NYSE holidays included">
+    <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-raised px-3 h-8 text-[13px]" title="US stock market, New York time, NYSE holidays included">
       <span aria-hidden>{market === "OPEN" ? "☀" : "☾"}</span>
       <span className="font-medium">{label}</span>
-      <span className="text-ink-3 num">
-        {verb} in {h > 0 ? `${h}h ` : ""}
+      <span className="text-ink-3 num whitespace-nowrap">
+        <span className="hidden sm:inline">{verb} in </span> {h > 0 ? `${h}h ` : ""}
         {m}m
       </span>
     </span>
