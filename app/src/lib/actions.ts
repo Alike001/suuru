@@ -137,3 +137,17 @@ export async function watchToken(w: WalletClient, address: Address, symbol: stri
     return false;
   }
 }
+
+/** Turn a wallet or chain error into one plain sentence. */
+export function friendly(e: unknown): string {
+  const any = e as { code?: number; shortMessage?: string; message?: string; cause?: { code?: number } };
+  const text = `${any?.shortMessage ?? ""} ${any?.message ?? String(e)}`;
+  if (any?.code === 4001 || any?.cause?.code === 4001 || /reject|denied|declined|cancel/i.test(text))
+    return "You declined in your wallet. Nothing was lost: press the button again to continue.";
+  if (/insufficient funds|exceeds the balance|gas required exceeds/i.test(text))
+    return "Not enough ETH for gas in this wallet. On testnet, use “Get test ETH for gas”.";
+  if (/chain mismatch|does not match the target chain|switch/i.test(text)) return "Your wallet is on another network: switch it, then try again.";
+  if (/timeout|timed out|fetch failed|network error|429/i.test(text)) return "The network was slow to answer. Please try again in a moment.";
+  if (/unknown rpc error/i.test(text)) return "Your wallet did not complete the request. Nothing was lost: try again.";
+  return (any?.shortMessage ?? any?.message ?? String(e)).split("\n")[0];
+}

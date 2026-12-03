@@ -12,7 +12,7 @@ import { FuelGauge, TrailCard, TruthMeter } from "@/components/signature";
 import { NAMES, SYMBOLS, type Network } from "@/config/networks";
 import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, vaultOf, findVault, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
 import {
-  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, startVault, watchToken, withdrawAll,
+  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, startVault, watchToken, withdrawAll, friendly,
   DEFAULT_RULES,
 } from "@/lib/actions";
 import { tokenAbi } from "@/abi";
@@ -208,7 +208,7 @@ function DemoOnboarding({ onStart, onDone }: { onStart: () => void; onDone: () =
       }
       setStep(5);
     } catch (e) {
-      setErr(e instanceof Error ? e.message.split("\n")[0] : String(e));
+      setErr(friendly(e));
     } finally {
       setBusy(false);
     }
@@ -273,11 +273,29 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
     try {
       await f();
     } catch (e) {
-      setErr(e instanceof Error ? e.message.split("\n")[0] : String(e));
+      setErr(friendly(e));
     } finally {
       setBusy(null);
     }
   };
+  // Tokens already moved to the vault's address in an earlier, unfinished try (the vault is created there on Start).
+  const [waiting, setWaiting] = useState<string[]>([]);
+  useEffect(() => {
+    if (!actor.address) return;
+    let live = true;
+    (async () => {
+      const v = await predictVault(net, actor.address!);
+      const stocks = await catalogTokens(net);
+      const c = originClient(net);
+      const names: string[] = [];
+      for (const [t, sym] of [...stocks.map((x) => [x.token, SYMBOLS[x.i]] as const), [net.usd!, net.usdSymbol] as const]) {
+        const b = await c.readContract({ address: t, abi: tokenAbi, functionName: "balanceOf", args: [v] });
+        if (b > 0n) names.push(sym);
+      }
+      if (live) setWaiting(names);
+    })().catch(() => {});
+    return () => { live = false; };
+  }, [net, actor.address, busy]);
   const start = () =>
     go("start", async () => {
       const w = actor.wallet!;
@@ -353,6 +371,12 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
         Your wallet will ask you to confirm one transaction per token (moving it to your vault&apos;s address), then one to start: the vault
         is born already holding everything. Suuru only looks after what is inside the vault, never your wallet.
       </p>
+      {waiting.length > 0 && (
+        <p className="mt-3 rounded-[6px] border border-border bg-raised p-3 text-[14px] text-ink-2">
+          Already waiting at your vault&apos;s address from an earlier try: <b className="text-ink">{waiting.join(", ")}</b>. Nothing is lost:
+          press Start to move the rest and create the vault there, holding everything.
+        </p>
+      )}
       <Button className="mt-3" busy={busy === "start"} disabled={!picks.length || total > 100 || !actor.wallet} onClick={start}>
         {net.kit ? "4" : "2"} · Start Suuru and move my {net.kit ? "kit" : "tokens"} into the vault
       </Button>
@@ -507,7 +531,7 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
       setMsg(after);
       onMoved();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message.split("\n")[0] : String(e));
+      setMsg(friendly(e));
     } finally {
       setBusy(null);
     }
@@ -663,7 +687,7 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
       setEdit(false);
       onDone();
     } catch (e) {
-      setErr(e instanceof Error ? e.message.split("\n")[0] : String(e));
+      setErr(friendly(e));
     } finally {
       setBusy(false);
     }
