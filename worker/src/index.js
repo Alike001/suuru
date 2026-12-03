@@ -25,6 +25,7 @@ const Q192 = 1n << 192n;
 
 const SLOT0 = "0x3850c7bd"; // slot0()
 const ROUND = "0xfeaf968c"; // latestRoundData()
+const SEEN = new Map(); // visitor -> last /fund time (per worker instance)
 const ABI = [
   { type: "function", name: "poolOf", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "address" }] },
   { type: "function", name: "feedOf", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "address" }] },
@@ -34,6 +35,8 @@ const ABI = [
     inputs: [{ type: "tuple[]", components: [{ name: "i", type: "uint8" }, { name: "pool8", type: "uint256" }, { name: "real8", type: "uint256" }, { name: "realAt", type: "uint256" }] }],
   },
   { type: "function", name: "drip", stateMutability: "nonpayable", inputs: [{ type: "address" }], outputs: [] },
+  { type: "function", name: "dripped", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "bool" }] },
+  { type: "function", name: "dripWei", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
 ];
 
 async function rpc(urls, calls) {
@@ -214,6 +217,26 @@ export default {
       }
       if (!body || !isAddress(body.address || "")) return json({ error: "not an address" }, 400, h);
       const to = getAddress(body.address);
+      // Only Suuru's own sites (a script can fake this header, so the per-visitor limit below is the real guard).
+      const origin = req.headers.get("origin") || "";
+      if (!env.ALLOWED_ORIGINS.split(",").includes(origin) && !/^https:\/\/([a-z0-9-]+\.)?suuru-app\.pages\.dev$/.test(origin)) {
+        return json({ error: "use the Suuru app" }, 403, h);
+      }
+      // Check on-chain first: never spend gas on a request the contract would refuse.
+      const [already, dripWei, bal] = await Promise.all([
+        rpc(BASE, [[env.OPS, encodeFunctionData({ abi: ABI, functionName: "dripped", args: [to] })]]).then((r) => BigInt(r[0]) !== 0n),
+        rpc(BASE, [[env.OPS, encodeFunctionData({ abi: ABI, functionName: "dripWei" })]]).then((r) => BigInt(r[0])),
+        fetch(BASE[0], { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [to, "latest"] }) }).then((r) => r.json()).then((j) => BigInt(j.result)),
+      ]);
+      if (already) return json({ error: "this wallet already received its test ETH" }, 409, h);
+      if (bal >= dripWei / 2n) return json({ error: "this wallet already has enough test ETH", ok: true }, 409, h);
+      // One request per visitor per hour, best effort per worker instance (Cloudflare's cache API does not work on
+      // workers.dev). The hard limits are on-chain in SuuruOps: once per wallet, 40 per day.
+      const ip = req.headers.get("cf-connecting-ip") || "unknown";
+      const last = SEEN.get(ip);
+      if (last && Date.now() - last < 3600_000) return json({ error: "one request per hour from here, please try again later" }, 429, h);
+      SEEN.set(ip, Date.now());
+      if (SEEN.size > 5000) SEEN.clear();
       const wallet = createWalletClient({ account: privateKeyToAccount(env.OPS_KEY), chain: baseSepolia, transport: fallback(BASE.map((u) => http(u))) });
       let tx;
       try {
