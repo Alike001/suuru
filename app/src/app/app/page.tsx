@@ -239,6 +239,7 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
   const [weights, setWeights] = useState<Record<number, number>>({ 0: 40, 1: 20, 2: 30, 3: 20, 4: 10 });
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
   const total = picks.reduce((a, i) => a + (weights[i] || 0), 0);
   const go = async (what: string, f: () => Promise<unknown>) => {
     setBusy(what);
@@ -275,13 +276,22 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
           : "Test stocks follow real Robinhood prices every minute. Your watcher's fuel on Reactive is sponsored."}
       </p>
       {net.kit && (
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Button variant="quiet" busy={busy === "claim"} onClick={() => go("claim", () => claimKit(net, actor.wallet!))}>
-            1 · Get a test kit ($1,000 + $100 of each stock)
-          </Button>
+        <div className="mt-6 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="quiet" busy={busy === "eth"} onClick={() => go("eth", async () => { await fundDemo(net, actor.address!); setHint("Test ETH arrived in your wallet."); })}>
+              1 · Get test ETH for gas
+            </Button>
+            <Button variant="quiet" busy={busy === "claim"} onClick={() => go("claim", async () => { await claimKit(net, actor.wallet!); setHint("Your test kit is in your wallet: $1,000 of tUSD and $100 of each stock."); })}>
+              2 · Get a test kit ($1,000 + $100 of each stock)
+            </Button>
+          </div>
+          <p className="text-[13px] text-ink-3">
+            Already have Base Sepolia ETH? Skip step 1. Both are free play money, once per wallet per day.
+          </p>
+          {hint && <p className="land text-[14px] text-truth">{hint}</p>}
         </div>
       )}
-      <div className="mt-6 font-medium">2 · Your basket (the rest stays cash)</div>
+      <div className="mt-8 font-medium">{net.kit ? "3" : "1"} · Your basket (the rest stays cash)</div>
       <div className="mt-3 grid gap-2 md:grid-cols-5">
         {SYMBOLS.map((s, i) => (
           <label key={s} className={`rounded-[8px] border p-3 ${picks.includes(i) ? "border-accent" : "border-border"}`}>
@@ -301,8 +311,12 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
       <div className={`mt-2 text-[13px] ${total > 100 ? "text-loss" : "text-ink-3"}`}>
         {total}% in stocks, {Math.max(0, 100 - total)}% cash. Rules: the defaults (stop-loss 8% open / 15% + 30 min closed, squeeze +20% sells 25%).
       </div>
-      <Button className="mt-5" busy={busy === "start"} disabled={!picks.length || total > 100 || !actor.wallet} onClick={start}>
-        3 · Start Suuru and move my kit into the vault
+      <p className="mt-6 text-[13px] text-ink-3">
+        Your wallet will ask you to confirm a few transactions: one to start, then one to move each token into your vault. Suuru only looks
+        after what is inside the vault, never your wallet.
+      </p>
+      <Button className="mt-3" busy={busy === "start"} disabled={!picks.length || total > 100 || !actor.wallet} onClick={start}>
+        {net.kit ? "4" : "2"} · Start Suuru and move my {net.kit ? "kit" : "tokens"} into the vault
       </Button>
       {err && <div className="mt-3 text-[14px] text-loss">{err}</div>}
     </Card>
