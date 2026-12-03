@@ -12,7 +12,7 @@ import { FuelGauge, TrailCard, TruthMeter } from "@/components/signature";
 import { NAMES, SYMBOLS, type Network } from "@/config/networks";
 import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, vaultOf, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
 import {
-  claimKit, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, startVault, watchToken, withdrawAll,
+  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, startVault, watchToken, withdrawAll,
   DEFAULT_RULES,
 } from "@/lib/actions";
 import { tokenAbi } from "@/abi";
@@ -479,13 +479,12 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
   }, [msg]);
   const nv = v.holdings.findIndex((h) => h.symbol === "NVDA");
   const gm = v.holdings.findIndex((h) => h.symbol === "GME");
-  const doMove = async (label: string, i: number, factor: number) => {
+  const run = async (label: string, f: () => Promise<unknown>, after: string) => {
     setBusy(label);
     setMsg(null);
     try {
-      const real = v.holdings[i].real8;
-      await moveSandbox(net, actor.wallet!, kit, i, (real * BigInt(Math.round(factor * 10000))) / 10000n);
-      setMsg(`${label}: done. Watch the trail below. Suuru usually answers in 1–3 s.`);
+      await f();
+      setMsg(after);
       onMoved();
     } catch (e) {
       setMsg(e instanceof Error ? e.message.split("\n")[0] : String(e));
@@ -493,27 +492,40 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
       setBusy(null);
     }
   };
+  const real = (i: number) => v.holdings[i].real8;
+  const at = (x: bigint, f: number) => (x * BigInt(Math.round(f * 10000))) / 10000n;
+  const realCrash = () =>
+    run("real", async () => {
+      const f = closed ? 0.82 : 0.9;
+      await setSandboxReal(net, actor.wallet!, kit, nv, at(real(nv), f));
+      await moveSandbox(net, actor.wallet!, kit, nv, at(real(nv), f));
+    }, closed ? "Real crash while the market is closed: Suuru waits to see if it lasts (5 minutes in the demo), then acts." : "Real crash: both prices fell. Watch the trail: Suuru should sell in about 1–3 s.");
+  const fakeCrash = () =>
+    run("fake", () => moveSandbox(net, actor.wallet!, kit, nv, at(real(nv), closed ? 0.82 : 0.9)),
+      closed ? "One pool dumped while closed: Suuru waits; if it bounces back within 5 minutes, nothing is sold." : "One pool dumped, the real price held: Suuru should refuse to sell. Watch the trail for 'withheld'.");
+  const squeeze = () => run("squeeze", () => moveSandbox(net, actor.wallet!, kit, gm, at(real(gm), 1.6)), closed ? "Squeeze while closed: Suuru sells 25% into it." : "A squeeze is only sold into while the market is closed: right now Suuru ignores it.");
+  const reset = () =>
+    run("reset", async () => {
+      const base = v.holdings[nv].real8;
+      await moveSandbox(net, actor.wallet!, kit, nv, base);
+    }, "NVDA's pool is back at its real price.");
   return (
     <Card className="p-7">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-medium">Try a scenario on your sandbox</h3>
         <span className="text-[12px] text-ink-3">{closed ? "Market closed now: weekend rules apply" : market === "EXTENDED" ? "After hours now: weekday rules apply" : "Market open now: weekday rules apply"}</span>
       </div>
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <Button variant="quiet" busy={busy === "Crash NVDA"} onClick={() => doMove("Crash NVDA", nv, closed ? 0.82 : 0.9)}>
-          {closed ? "Crash NVDA 18%" : "Crash NVDA 10%"}
-        </Button>
-        <Button variant="quiet" busy={busy === "Squeeze GME"} onClick={() => doMove("Squeeze GME", gm, 1.6)}>
-          Squeeze GME +60%
-        </Button>
-        <Button variant="ghost" busy={busy === "Back to real"} onClick={async () => { await doMove("Back to real", nv, 1); }}>
-          NVDA back to the real price
-        </Button>
+      <div className="mt-5 grid gap-3 md:grid-cols-2">
+        <Button variant="quiet" busy={busy === "real"} onClick={realCrash}>Real crash: NVDA market −{closed ? 18 : 10}%</Button>
+        <Button variant="quiet" busy={busy === "fake"} onClick={fakeCrash}>Fake crash: one NVDA pool dumped</Button>
+        <Button variant="quiet" busy={busy === "squeeze"} onClick={squeeze}>Squeeze GME +60%</Button>
+        <Button variant="ghost" busy={busy === "reset"} onClick={reset}>NVDA pool back to the real price</Button>
       </div>
-      <p className="mt-3 text-[13px] text-ink-3">
-        {closed
-          ? "While the market is closed, Suuru waits: a crash must last 30 minutes (5 in the demo) before it sells, and a squeeze is sold into once."
-          : "While the market is open, the stop-loss sells on an 8% fall. A squeeze is only sold into while the market is closed: right now Suuru will ignore it."}
+      <p className="mt-3 text-[13px] leading-relaxed text-ink-3">
+        A <b className="text-ink-2">real crash</b> moves both the real price and the token. A <b className="text-ink-2">fake crash</b> dumps only the
+        trading pool, as a manipulator would. {closed
+          ? "The market is closed now: Suuru needs a deep fall that lasts before it sells, and sells into squeezes."
+          : "The market is open now: Suuru sells a real 8% fall, refuses a pool that falls alone, and ignores squeezes."}
       </p>
       {msg && <p className="mt-2 text-[14px]">{msg}</p>}
     </Card>

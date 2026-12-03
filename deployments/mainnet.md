@@ -1,4 +1,24 @@
-# Suuru on MAINNET (Reactive Network 1597 + Robinhood Chain 4663), deployed 3 Dec 2026
+# Suuru on MAINNET v2 (Reactive Network 1597 + Robinhood Chain 4663), 3 Dec 2026
+
+v2 adds the code-review fix (while the market is open a stop-loss needs the real price to agree; buy-backs retried).
+
+| Contract | Network | Address |
+|---|---|---|
+| SuuruLauncher (sponsors watchers: 2 REACT at birth, 2 per daily top-up) | Reactive mainnet | [0x228C325A67075B58C694A2a1549f842b1Af572C3](https://reactscan.net/address/0x228C325A67075B58C694A2a1549f842b1Af572C3) |
+| SuuruWatcher implementation | Reactive mainnet | 0x29C232993e44453897033bA91e7A5107171e1B9E |
+| SuuruFactory | Robinhood Chain | [0xce7427cd499c0755ad2697a10c03742658d784bd](https://robinhoodchain.blockscout.com/address/0xce7427cd499c0755ad2697a10c03742658d784bd) |
+
+Deploys: launcher [0x8f6fa7e107…](https://reactscan.net/tx/0x8f6fa7e1073d6a11c152b51bf96a49c1bedea083dca4a645910ea53ed228cfcb) · factory [0x7aa4466061…](https://robinhoodchain.blockscout.com/tx/0x7aa44660615113e9ea4b664a60cd9d607c6902429ab99de14edacbce81152e43)
+
+## v2 proof
+- start on Robinhood Chain: [0x070d8ada13…](https://robinhoodchain.blockscout.com/tx/0x070d8ada136873ab4ce746e159895e6d977ec2aa48e8b144e8703ae50fdae253) (vault 0x35D504a3d5F59d8f4b49ee3ca37d189348Ae57EC)
+- watcher born on Reactive mainnet ~4 s later: [0x4A1B447998C2cA0168ec5b90aD72c134166A6504](https://reactscan.net/address/0x4A1B447998C2cA0168ec5b90aD72c134166A6504), sponsored fuel
+- first callback delivered on Robinhood ~5 s after the start: [0xa81b4e70…](https://robinhoodchain.blockscout.com/tx/0xa81b4e70399146a2722c78db63c3b882f3912934424fc5759152d7c5271da078)
+- extra ETH for v2 via Relay: [0x63514d2e…](https://basescan.org/tx/0x63514d2e5fa9bb00114abbf2d14b2be22b868538629f7b11562dcd51796d12bd)
+
+---
+
+# v1 (first deployment, same day): the first proof that the Robinhood route works
 
 | Contract | Network | Address |
 |---|---|---|

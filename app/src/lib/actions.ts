@@ -87,6 +87,10 @@ export async function sandboxOf(net: Network, owner: Address): Promise<Address |
 export const moveSandbox = (net: Network, w: WalletClient, kit: Address, i: number, price8: bigint) =>
   send(net, w, { address: kit, abi: kitAbi, functionName: "move", args: [BigInt(i), price8], gas: 600_000n } as never);
 
+/** Demo scenario: move your sandbox stock's REAL price (its Chainlink-style feed), as the real market would. */
+export const setSandboxReal = (net: Network, w: WalletClient, kit: Address, i: number, price8: bigint) =>
+  send(net, w, { address: kit, abi: kitAbi, functionName: "setReal", args: [BigInt(i), price8, BigInt(Math.floor(Date.now() / 1000))], gas: 300_000n } as never);
+
 export const claimKit = (net: Network, w: WalletClient) =>
   send(net, w, { address: net.kit!, abi: kitAbi, functionName: "claim", args: [], gas: 1_000_000n } as never);
 
