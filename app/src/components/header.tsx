@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useAppKit, useAppKitAccount } from "@reown/appkit/react";
 import { useMood } from "./mood";
 import { useNetwork } from "./network";
@@ -29,6 +30,8 @@ export function MarketPill() {
 
 export function NetworkSwitch() {
   const { net, setNet } = useNetwork();
+  const path = usePathname();
+  const router = useRouter();
   return (
     <div role="tablist" aria-label="Network" className="inline-flex rounded-[8px] border border-border bg-raised p-0.5">
       {(Object.keys(NETWORKS) as NetworkKey[]).map((k) => (
@@ -36,7 +39,11 @@ export function NetworkSwitch() {
           key={k}
           role="tab"
           aria-selected={net.key === k}
-          onClick={() => setNet(k)}
+          onClick={() => {
+            setNet(k);
+            // on the home page or the docs, choosing a network means "take me there"
+            if (!path?.startsWith("/app") && !path?.startsWith("/status")) router.push("/app/");
+          }}
           className={`h-7 rounded-[6px] px-3 text-[13px] transition-colors ${net.key === k ? "bg-accent text-accent-ink font-medium" : "text-ink-2 hover:text-ink"}`}
         >
           {NETWORKS[k].label}

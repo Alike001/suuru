@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useNetwork } from "@/components/network";
 import { useEffect, useState } from "react";
 import { Card, Pill, Skeleton } from "@/components/ui";
 import { TruthMeter } from "@/components/signature";
@@ -68,9 +69,7 @@ export default function Home() {
             weekends, and asks one question before it touches your money: <span className="text-ink">is this price real right now?</span>
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/app/" className="inline-flex h-11 items-center rounded-[6px] bg-accent px-5 font-medium text-accent-ink hover:brightness-105">
-              Try it now, no wallet needed
-            </Link>
+            <OpenApp />
             <Link href="/docs/" className="inline-flex h-11 items-center rounded-[6px] border border-border bg-raised px-5 hover:bg-surface">
               How it works
             </Link>
@@ -154,5 +153,22 @@ export default function Home() {
         </span>
       </footer>
     </main>
+  );
+}
+
+function OpenApp() {
+  const { net, setNet } = useNetwork();
+  const demo = net.key === "demo";
+  return (
+    <>
+      <Link href="/app/" className="inline-flex h-11 items-center rounded-[6px] bg-accent px-5 font-medium text-accent-ink hover:brightness-105">
+        {demo ? "Try it now, no wallet needed" : `Open my ${net.label.toLowerCase()} dashboard`}
+      </Link>
+      {!demo && (
+        <Link href="/app/" onClick={() => setNet("demo")} className="inline-flex h-11 items-center rounded-[6px] border border-border bg-raised px-5 hover:bg-surface">
+          Try the demo, no wallet
+        </Link>
+      )}
+    </>
   );
 }

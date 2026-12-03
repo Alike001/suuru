@@ -71,6 +71,20 @@ export async function vaultOf(net: Network, owner: Address): Promise<Address | n
   return v === "0x0000000000000000000000000000000000000000" ? null : v;
 }
 
+/** The owner's vault in the current version, or else in an earlier one (`legacy: true`). */
+export async function findVault(net: Network, owner: Address, skipLegacy = false): Promise<{ vault: Address; legacy: boolean } | null> {
+  const v = await vaultOf(net, owner);
+  if (v) return { vault: v, legacy: false };
+  if (skipLegacy) return null;
+  for (const f of net.legacy ?? []) {
+    try {
+      const o = await originClient(net).readContract({ address: f, abi: factoryAbi, functionName: "vaultOf", args: [owner] });
+      if (o !== "0x0000000000000000000000000000000000000000") return { vault: o, legacy: true };
+    } catch {}
+  }
+  return null;
+}
+
 export async function readVault(net: Network, address: Address): Promise<VaultState> {
   const c = originClient(net);
   const base = { address, abi: vaultAbi } as const;

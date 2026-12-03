@@ -10,7 +10,7 @@ import { useMood } from "@/components/mood";
 import { Button, Card, Pill, Skeleton, ago, short, usd, useConfirm } from "@/components/ui";
 import { FuelGauge, TrailCard, TruthMeter } from "@/components/signature";
 import { NAMES, SYMBOLS, type Network } from "@/config/networks";
-import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, vaultOf, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
+import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, vaultOf, findVault, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
 import {
   claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, startVault, watchToken, withdrawAll,
   DEFAULT_RULES,
@@ -52,12 +52,22 @@ export default function AppPage() {
   const [vault, setVault] = useState<Address | null | undefined>(undefined);
   const [nonce, setNonce] = useState(0);
   const [onboarding, setOnboarding] = useState(false); // keep the walk-through on screen until the user opens the dashboard
+  const [legacy, setLegacy] = useState(false);
+  const freshKey = actor.address ? `suuru.fresh.${net.key}.${actor.address}` : "";
+  const startFresh = () => {
+    try { localStorage.setItem(freshKey, "1"); } catch {}
+    refresh();
+  };
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
     if (!actor.address || !net.live) return setVault(null);
     let live = true;
-    vaultOf(net, actor.address).then((v) => live && setVault(v)).catch(() => live && setVault(null));
+    let skip = false;
+    try { skip = localStorage.getItem(`suuru.fresh.${net.key}.${actor.address}`) === "1"; } catch {}
+    findVault(net, actor.address, skip)
+      .then((f) => { if (!live) return; setVault(f?.vault ?? null); setLegacy(!!f?.legacy); })
+      .catch(() => live && setVault(null));
     return () => {
       live = false;
     };
@@ -92,6 +102,16 @@ export default function AppPage() {
         <DemoOnboarding onStart={() => setOnboarding(true)} onDone={() => { setOnboarding(false); refresh(); }} />
       )}
       {net.key !== "demo" && vault === null && actor.address && <TestnetOnboarding actor={actor} onDone={refresh} />}
+      {vault && actor.address && !onboarding && legacy && (
+        <Card className="mb-5 flex flex-col gap-3 p-5 md:flex-row md:items-center md:justify-between">
+          <p className="text-[14px] leading-relaxed text-ink-2">
+            <b className="text-ink">This vault runs on an earlier version of Suuru.</b> It still works and your money is yours. Today&apos;s
+            version adds two protections: a stop-loss needs the real price to agree, and a refused fake crash no longer hides a real one.
+            To move over: <i>Withdraw everything</i> below, then start a new vault.
+          </p>
+          <Button variant="quiet" className="shrink-0" onClick={startFresh}>Start a new vault</Button>
+        </Card>
+      )}
       {vault && actor.address && !onboarding && <Dashboard net={net} vaultAddr={vault} actor={actor} />}
     </main>
   );
