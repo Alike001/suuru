@@ -47,8 +47,9 @@ One transaction starts everything. You never hold REACT: the launcher sponsors y
 
 1. **Demo (no wallet):** [suuru.iamalikex.tech/app](https://suuru.iamalikex.tech/app/) → *Start the demo*. The app makes a demo wallet in your
    browser, the Suuru worker sends it test ETH, and it builds your own sandbox: your NVDA and GME at today's real prices, $1,000 of play
-   money in a real vault, and your own watcher on Reactive Lasna (born about 5 s later). Press *Crash NVDA* and watch the trail:
-   **trade seen → Reactive decided → vault acted, about 1.6 s**.
+   money in a real vault, and your own watcher on Reactive Lasna (born about 5 s later). Press *Fake crash* (one pool
+   dumped): Suuru **holds back**, because the real price did not fall. Then press *Real crash*: **trade seen → Reactive decided →
+   vault acted, in about 1–2 s**.
 2. **Testnet:** your own wallet on Base Sepolia. Test stocks follow real Robinhood prices every minute and freeze when the real ones do.
 3. **Mainnet:** your wallet on Robinhood Chain, real stock tokens, USDG.
 
@@ -82,7 +83,7 @@ last real price) lives on-chain, and only the owner's own watcher can call the o
 
 | Criterion | Proof |
 |---|---|
-| **Execution**: reactive transactions and callbacks on-chain | Mainnet: watcher born on Reactive mainnet in ~4 s, first callback on Robinhood Chain in ~8 s ([deployments/mainnet.md](deployments/mainnet.md)). Testnet: live stop-loss in 0.6 s; demo crash → sold in 1.6 s; no-wallet path ([deployments/testnet.md](deployments/testnet.md)) |
+| **Execution**: reactive transactions and callbacks on-chain | Mainnet: watcher born on Reactive mainnet in ~4 s, first callback on Robinhood Chain ~5 s after the start; live proofs of the bot leash and self-healing ([docs/evidence](docs/evidence/live-proofs-2026-12-03.md)) ([deployments/mainnet.md](deployments/mainnet.md)). Testnet: live stop-loss in 0.6 s; demo crash → sold in 1.6 s; no-wallet path ([deployments/testnet.md](deployments/testnet.md)) |
 | **Integration**: the reactive contract does real work | The watcher holds the market clock, patience timers, the 24/7 witness and the agent leash; it self-heals failed deliveries and asks for fuel. Without it you need a server and a trading key |
 | **Usefulness**: a problem real users have | 59% of stock-token volume trades while the market is closed; the measured weekend; the replay of a real stop-loss mistake |
 | **Craft**: code, demo, docs | 63 Foundry tests (forks of Base Sepolia and Robinhood mainnet, a full reactive loop with a mocked system contract); the market clock checked against an independent model on 5,496 timestamps; a live app with a no-wallet demo; [docs](https://suuru.iamalikex.tech/docs/) |
