@@ -185,6 +185,11 @@ contract SuuruVault {
         if (signal == uint8(SuuruRules.Signal.STOP)) {
             // Fresh check: the price must not have recovered past the slippage limit since the watcher saw it.
             if (p * BPS > seen8 * (BPS + r.slippageBps)) return _skip(signal, i, "recovered");
+            // While the market is not closed the real price follows it: never sell into a pool far below the real price
+            // (one pool dumped or manipulated). While closed the real price is frozen, so patience guards instead.
+            if (m != MarketClock.State.CLOSED && p * BPS < real * (BPS - r.stopOpenBps / 2)) {
+                return _skip(signal, i, "pool far below the real price");
+            }
             _sellStock(signal, i, IERC20(x.token).balanceOf(address(this)), p, real, m, false);
         } else if (signal == uint8(SuuruRules.Signal.SQUEEZE)) {
             if (m != MarketClock.State.CLOSED) return _skip(signal, i, "market open");
@@ -221,7 +226,24 @@ contract SuuruVault {
             else if (block.timestamp >= uint256(window.reopenSeenAt) + 10 minutes) _report();
         }
         if (paused) return;
+        if (_retryBuyBack()) return;
         _rebalanceOnce();
+    }
+
+    /// @dev A buy-back the caps or the cooldown put off is retried on the next tick while the market is not closed.
+    function _retryBuyBack() internal returns (bool done) {
+        for (uint256 i; i < _holdings.length; i++) {
+            uint256 cash = squeezeCash[i];
+            if (cash == 0) continue;
+            uint256 got = _allow(cash);
+            if (got == 0) return false;
+            Holding storage x = _holdings[i];
+            (uint256 p, uint256 real,,) = prices(i);
+            squeezeCash[i] = cash - got;
+            uint256 out = _swap(chain.usd, x.token, x.fee, got, _minTokens(got, p, x.dec, _rules.slippageBps));
+            emit Acted(uint8(SuuruRules.Signal.BUYBACK), uint8(i), got, out, p, real, uint8(market()));
+            return true;
+        }
     }
 
     /// @notice The weekend report can also be asked for by the owner once the market is open again.

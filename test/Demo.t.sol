@@ -83,16 +83,34 @@ contract DemoTest is Test {
         assertApproxEqRel(w.watch(0).real, 152_40126995, 1e12, "starts at the real NVDA price");
     }
 
-    function test_theJudgeCrashesNvdaAndSuuruSells() public {
+    function test_aRealCrashIsSold() public {
         address judge = makeAddr("judge");
         (SuuruVault vault, SuuruWatcher w, TestKit kit) = _demo(judge);
         address nvda = kit.tokenOf(0);
         vm.recordLogs();
-        vm.prank(judge);
-        kit.move(0, 136_00000000); // -10.8% while the market is open
-        _react(address(w), vm.getRecordedLogs(), kit.poolOf(0));
+        vm.startPrank(judge);
+        kit.setReal(0, 137_00000000, block.timestamp); // the real market falls 10%...
+        kit.move(0, 136_00000000); // ...and the token with it, market open
+        vm.stopPrank();
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        _react(address(w), logs, kit.feedOf(0));
+        _react(address(w), logs, kit.poolOf(0));
         _deliverAll(w, vault);
         assertEq(IERC20(nvda).balanceOf(address(vault)), 0, "stop-loss sold the NVDA");
+    }
+
+    function test_aFakeCrashInOnePoolIsRefused() public {
+        address judge = makeAddr("judge");
+        (SuuruVault vault, SuuruWatcher w, TestKit kit) = _demo(judge);
+        address nvda = kit.tokenOf(0);
+        uint256 had = IERC20(nvda).balanceOf(address(vault));
+        vm.recordLogs();
+        vm.prank(judge);
+        kit.move(0, 136_00000000); // one pool dumped 10.8%; the real price holds at $152.40
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        _react(address(w), logs, kit.poolOf(0));
+        _deliverAll(w, vault);
+        assertEq(IERC20(nvda).balanceOf(address(vault)), had, "kept: one pool alone is not a crash");
     }
 
     function test_sandboxesAreIsolated() public {

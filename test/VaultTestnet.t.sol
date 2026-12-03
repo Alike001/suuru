@@ -146,6 +146,11 @@ contract VaultTestnetTest is Test {
         assertEq(IERC20(address(_nvda())).balanceOf(address(vault)), had, "kept");
         kit.move(0, 110_00000000);
         vm.warp(WED + 1 hours); // after the cooldown
+        // a pool alone far below the real price is refused (one pool dumped)...
+        _cb(abi.encodeCall(SuuruVault.act, (watcher, uint8(SuuruRules.Signal.STOP), 0, 110_00000000)));
+        assertEq(IERC20(address(_nvda())).balanceOf(address(vault)), had, "kept: the real price did not fall");
+        // ...a real fall (the real price follows) is sold
+        kit.setReal(0, 112_00000000, block.timestamp);
         _cb(abi.encodeCall(SuuruVault.act, (watcher, uint8(SuuruRules.Signal.STOP), 0, 110_00000000)));
         assertEq(IERC20(address(_nvda())).balanceOf(address(vault)), 0, "sold all");
     }

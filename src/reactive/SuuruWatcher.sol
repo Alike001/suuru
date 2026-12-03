@@ -220,6 +220,16 @@ contract SuuruWatcher {
     }
 
     function _apply(uint8 i, SuuruRules.Watch memory w, SuuruRules.Signal s) internal {
+        // Market open or after hours: the real price (Chainlink) follows the real market, so a real fall shows in both
+        // prices. A pool that falls alone is one pool being dumped (or manipulated): hold back.
+        if (
+            s == SuuruRules.Signal.STOP && w.lastState != uint8(MarketClock.State.CLOSED)
+                && uint256(w.pool) * BPS < uint256(w.real) * (BPS - _rules.stopOpenBps / 2)
+        ) {
+            _watch[i] = w;
+            emit Withheld(uint8(s), i, "real price did not follow: one pool alone");
+            return;
+        }
         if (s != SuuruRules.Signal.NONE && s != SuuruRules.Signal.BUYBACK && alt(i) != 0) {
             // A 24/7 witness exists: while the market is closed, only act if it agrees the move is not one pool alone.
             if (w.lastState == uint8(MarketClock.State.CLOSED)) {
