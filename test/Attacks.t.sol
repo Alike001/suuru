@@ -52,7 +52,12 @@ contract AttacksTest is Test {
         cat[1] = SuuruVault.Holding(kit.tokenOf(1), kit.poolOf(1), kit.feedOf(1), address(0), 500, 0, 0, false);
         (syms[0], syms[1]) = ("NVDA", "GME");
         fac = new SuuruFactory(
-            SuuruVault.Chain(ROUTER, USD, PROXY, FAUCET), address(launcher), address(launcher.impl()), cat, syms, address(stage)
+            SuuruVault.Chain(ROUTER, USD, PROXY, FAUCET),
+            address(launcher),
+            address(launcher.impl()),
+            cat,
+            syms,
+            address(stage)
         );
         stage.setFactory(fac);
         launcher.listen(address(fac));
@@ -71,7 +76,20 @@ contract AttacksTest is Test {
         vm.stopPrank();
         for (uint256 i; i < logs.length; i++) {
             if (logs[i].emitter != address(fac)) continue;
-            LogRecord memory l = LogRecord(84532, address(fac), uint256(logs[i].topics[0]), uint256(logs[i].topics[1]), uint256(logs[i].topics[2]), uint256(logs[i].topics[3]), logs[i].data, 1, 0, 0, 0, 0);
+            LogRecord memory l = LogRecord(
+                84532,
+                address(fac),
+                uint256(logs[i].topics[0]),
+                uint256(logs[i].topics[1]),
+                uint256(logs[i].topics[2]),
+                uint256(logs[i].topics[3]),
+                logs[i].data,
+                1,
+                0,
+                0,
+                0,
+                0
+            );
             vm.prank(address(Rx.SYS));
             launcher.react(l);
         }
@@ -122,7 +140,18 @@ contract AttacksTest is Test {
         vm.expectRevert(bytes("init"));
         vault.init(eve, eve, SuuruVault.Chain(ROUTER, USD, PROXY, FAUCET), hs, SuuruRules.defaults());
         vm.expectRevert(bytes("init"));
-        w.init(84532, eve, PROXY, new address[](0), new address[](0), new address[](0), new bool[](0), new uint8[](0), 6, SuuruRules.defaults());
+        w.init(
+            84532,
+            eve,
+            PROXY,
+            new address[](0),
+            new address[](0),
+            new address[](0),
+            new bool[](0),
+            new uint8[](0),
+            6,
+            SuuruRules.defaults()
+        );
     }
 
     function test_refuelIsCappedSoAWatcherCannotDrainTheTank() public {
@@ -212,7 +241,20 @@ contract AttacksTest is Test {
 
     function test_launcherIgnoresStartsFromOtherContracts() public {
         uint256 before = launcher.launched();
-        LogRecord memory l = LogRecord(84532, eve, uint256(SuuruFactory.Start.selector), uint256(uint160(eve)), uint256(uint160(eve)), 0, "", 1, 0, 0, 0, 0);
+        LogRecord memory l = LogRecord(
+            84532,
+            eve,
+            uint256(SuuruFactory.Start.selector),
+            uint256(uint160(eve)),
+            uint256(uint160(eve)),
+            0,
+            "",
+            1,
+            0,
+            0,
+            0,
+            0
+        );
         vm.prank(address(Rx.SYS));
         launcher.react(l);
         assertEq(launcher.launched(), before);
@@ -220,7 +262,20 @@ contract AttacksTest is Test {
 
     function test_launcherRefusesAWatcherAddressThatDoesNotMatch() public {
         uint256 before = launcher.launched();
-        LogRecord memory l = LogRecord(84532, address(fac), uint256(SuuruFactory.Start.selector), uint256(uint160(eve)), uint256(uint160(makeAddr("v"))), uint256(uint160(eve)), "", 1, 0, 0, 0, 0);
+        LogRecord memory l = LogRecord(
+            84532,
+            address(fac),
+            uint256(SuuruFactory.Start.selector),
+            uint256(uint160(eve)),
+            uint256(uint160(makeAddr("v"))),
+            uint256(uint160(eve)),
+            "",
+            1,
+            0,
+            0,
+            0,
+            0
+        );
         vm.prank(address(Rx.SYS));
         launcher.react(l);
         assertEq(launcher.launched(), before, "refused: the expected watcher address is wrong");
@@ -228,7 +283,20 @@ contract AttacksTest is Test {
 
     function test_watcherIgnoresTheSameEventsFromAnotherChain() public {
         uint256 cbs = sys.cbCount();
-        LogRecord memory l = LogRecord(1, kit.poolOf(0), Rx.SWAP, 0, 0, 0, abi.encode(int256(1), int256(1), uint160(1), uint128(1), int24(1)), 1, 0, 0, 0, 0);
+        LogRecord memory l = LogRecord(
+            1,
+            kit.poolOf(0),
+            Rx.SWAP,
+            0,
+            0,
+            0,
+            abi.encode(int256(1), int256(1), uint160(1), uint128(1), int24(1)),
+            1,
+            0,
+            0,
+            0,
+            0
+        );
         vm.prank(address(Rx.SYS));
         w.react(l);
         assertEq(sys.cbCount(), cbs);

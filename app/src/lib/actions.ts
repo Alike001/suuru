@@ -43,7 +43,7 @@ export async function fundDemo(net: Network, address: Address) {
     body: JSON.stringify({ address }),
   });
   const j = await res.json();
-  if (!res.ok) throw new Error(j.error || "the faucet could not send right now");
+  if (!res.ok && !j.ok) throw new Error(j.error || "the faucet could not send right now");
   const c = originClient(net);
   for (let i = 0; i < 40; i++) {
     if ((await c.getBalance({ address })) > 0n) return j.tx as string;

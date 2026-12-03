@@ -30,3 +30,5 @@ The NVDA price feed was broken on purpose (answer 0), so the next timer delivery
 
 The retry failed too, as it must: the feed was still broken. The point is that the watcher notices a failed delivery on
 another chain, retries once with more gas, and never loops on a delivery that cannot succeed.
+
+| Deliveries work again after the repair | heartbeat `0xd0d80707…bbd21` (Base Sepolia) |

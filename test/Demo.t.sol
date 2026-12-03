@@ -111,6 +111,19 @@ contract DemoTest is Test {
         _react(address(w), logs, kit.poolOf(0));
         _deliverAll(w, vault);
         assertEq(IERC20(nvda).balanceOf(address(vault)), had, "kept: one pool alone is not a crash");
+
+        // the judge then presses "Real crash": the real price falls to the dumped pool's level. Measured from the same
+        // high as before (found live: a withheld stop used to forget the high, so the real crash was missed).
+        vm.recordLogs();
+        vm.startPrank(judge);
+        kit.setReal(0, 136_00000000, block.timestamp);
+        kit.move(0, 135_00000000);
+        vm.stopPrank();
+        logs = vm.getRecordedLogs();
+        _react(address(w), logs, kit.feedOf(0));
+        _react(address(w), logs, kit.poolOf(0));
+        _deliverAll(w, vault);
+        assertEq(IERC20(nvda).balanceOf(address(vault)), 0, "the real crash after a fake one is sold");
     }
 
     function test_sandboxesAreIsolated() public {

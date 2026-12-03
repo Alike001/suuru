@@ -226,6 +226,7 @@ contract SuuruWatcher {
             s == SuuruRules.Signal.STOP && w.lastState != uint8(MarketClock.State.CLOSED)
                 && uint256(w.pool) * BPS < uint256(w.real) * (BPS - _rules.stopOpenBps / 2)
         ) {
+            w.high = _watch[i].high; // a withheld stop is not a stop: keep measuring from the same high
             _watch[i] = w;
             emit Withheld(uint8(s), i, "real price did not follow: one pool alone");
             return;
@@ -236,6 +237,7 @@ contract SuuruWatcher {
                 uint256 a = alt(i);
                 if (s == SuuruRules.Signal.STOP && a * BPS > uint256(w.real) * (BPS - _rules.stopClosedBps / 2)) {
                     w.dipSince = 0;
+                    w.high = _watch[i].high;
                     _watch[i] = w;
                     emit Withheld(uint8(s), i, "24/7 price did not fall: one pool alone");
                     return;
