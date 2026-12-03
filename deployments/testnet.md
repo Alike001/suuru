@@ -1,3 +1,20 @@
+# Suuru on testnet v5 (Reactive Lasna + Base Sepolia), 3 Dec 2026
+
+v5 adds the code-review fix (an open-market stop needs the real price to agree) and the fix found live (a withheld stop keeps its
+price high). Same test kit and price mirror as v3.
+
+| Contract | Network | Address |
+|---|---|---|
+| SuuruLauncher (0.5 lREACT at birth, 0.5 per daily top-up) | Lasna | [0x2d8983253568B363615fe1f5956813b8a6d848Ac](https://lasna.reactscan.net/address/0x2d8983253568B363615fe1f5956813b8a6d848Ac) |
+| SuuruFactory | Base Sepolia | [0x6d4b105f6789d7cd43e3b44bcee156f6b38e2fa6](https://sepolia.basescan.org/address/0x6d4b105f6789d7cd43e3b44bcee156f6b38e2fa6) |
+| DemoStage | Base Sepolia | [0x3bfc2bcdc4faaed9d485ded6a070a74b76f5aa15](https://sepolia.basescan.org/address/0x3bfc2bcdc4faaed9d485ded6a070a74b76f5aa15) |
+
+Live check, 3 Dec: a no-wallet demo pressed *Fake crash* (refused: "real price did not follow: one pool alone"), then *Real crash*
+(sold 1.3406 NVDA for $179.89, 0.8 s after the trade). Live proofs of the agent leash and self-healing:
+[docs/evidence/live-proofs-2026-12-03.md](../docs/evidence/live-proofs-2026-12-03.md).
+
+---
+
 # Suuru on testnet v3 (Reactive Lasna + Base Sepolia), 2 Dec 2026
 
 | Contract | Network | Address |
