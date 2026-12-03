@@ -50,17 +50,21 @@ export default function AppPage() {
   const actor = useActor(net);
   const [vault, setVault] = useState<Address | null | undefined>(undefined);
   const [nonce, setNonce] = useState(0);
+  const [onboarding, setOnboarding] = useState(false); // keep the walk-through on screen until the user opens the dashboard
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
-    setVault(undefined);
     if (!actor.address || !net.live) return setVault(null);
-    vaultOf(net, actor.address).then(setVault).catch(() => setVault(null));
+    let live = true;
+    vaultOf(net, actor.address).then((v) => live && setVault(v)).catch(() => live && setVault(null));
+    return () => {
+      live = false;
+    };
   }, [net, actor.address, nonce]);
 
   if (!net.live) return <MainnetSoon />;
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="mx-auto max-w-6xl px-4 py-10 md:py-14">
       {net.playMoney && (
         <div className="mb-5 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
           <Pill tone="gap">{net.key === "demo" ? "Demo · play money" : "Testnet · play money"}</Pill>
@@ -80,9 +84,12 @@ export default function AppPage() {
           <Button variant="quiet" onClick={() => switchChain({ chainId: net.chain.id })}>Switch to {net.chain.name}</Button>
         </Card>
       )}
-      {vault === undefined && actor.address && <Skeleton className="h-64" />}
-      {vault === null && (net.key === "demo" ? <DemoOnboarding onDone={refresh} /> : actor.address && <TestnetOnboarding actor={actor} onDone={refresh} />)}
-      {vault && actor.address && <Dashboard net={net} vaultAddr={vault} actor={actor} />}
+      {vault === undefined && actor.address && !onboarding && <Skeleton className="h-64" />}
+      {net.key === "demo" && (vault === null || onboarding) && (
+        <DemoOnboarding onStart={() => setOnboarding(true)} onDone={() => { setOnboarding(false); refresh(); }} />
+      )}
+      {net.key === "testnet" && vault === null && actor.address && <TestnetOnboarding actor={actor} onDone={refresh} />}
+      {vault && actor.address && !onboarding && <Dashboard net={net} vaultAddr={vault} actor={actor} />}
     </main>
   );
 }
@@ -121,7 +128,16 @@ function Steps({ steps, at }: { steps: string[]; at: number }) {
   );
 }
 
-function DemoOnboarding({ onDone }: { onDone: () => void }) {
+const EXPLAIN = [
+  "We create a wallet inside this browser. It only holds play money on a test network, and only you can use it, from this browser.",
+  "The Suuru worker sends your demo wallet a little test ETH, so it can pay for its own transactions. Once per wallet.",
+  "Your own NVDA stock, with its own trading pool, starting at today's real NVDA price on Robinhood Chain. Only you can move its price.",
+  "Your own GameStop stock, $1,000 of play money ($200 NVDA, $200 GME, $600 cash) and your Suuru vault, which holds them.",
+  "Reactive Network hears that your vault started and creates your own watcher: a contract that follows every trade in your pools.",
+  "Everything is ready. Your watcher is live on Reactive Network. On the dashboard you can crash or squeeze your stocks and watch it act.",
+];
+
+function DemoOnboarding({ onStart, onDone }: { onStart: () => void; onDone: () => void }) {
   const { net } = useNetwork();
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -132,6 +148,7 @@ function DemoOnboarding({ onDone }: { onDone: () => void }) {
   const run = async () => {
     setBusy(true);
     setErr(null);
+    onStart();
     try {
       const k = demoKey(true)!;
       const me = privateKeyToAccount(k).address;
@@ -167,7 +184,6 @@ function DemoOnboarding({ onDone }: { onDone: () => void }) {
         await new Promise((r) => setTimeout(r, 1500));
       }
       setStep(5);
-      setTimeout(onDone, 900);
     } catch (e) {
       setErr(e instanceof Error ? e.message.split("\n")[0] : String(e));
     } finally {
@@ -184,8 +200,16 @@ function DemoOnboarding({ onDone }: { onDone: () => void }) {
         squeeze your stocks and watch Suuru react.
       </p>
       <Steps steps={["Demo wallet", "Test ETH", "Your sandbox", "Your vault", "Your watcher on Reactive"]} at={step} />
+      <p className="mt-6 max-w-2xl rounded-[8px] border border-hairline bg-raised p-4 text-[15px] leading-relaxed text-ink-2">
+        <span className="font-medium text-ink">{["Step 1 · ", "Step 2 · ", "Step 3 · ", "Step 4 · ", "Step 5 · ", "Done · "][step]}</span>
+        {EXPLAIN[step]}
+      </p>
       <div className="mt-6 flex items-center gap-3">
-        <Button onClick={run} busy={busy}>{step === 0 ? "Start the demo" : "Continue"}</Button>
+        {step < 5 ? (
+          <Button onClick={run} busy={busy}>{step === 0 ? "Start the demo" : busy ? "Working…" : "Continue"}</Button>
+        ) : (
+          <Button onClick={onDone}>Open my dashboard →</Button>
+        )}
         {err && <span className="text-[14px] text-loss">{err}</span>}
       </div>
       {log.length > 0 && (
@@ -313,9 +337,11 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
   if (!v) return <Skeleton className="h-96" />;
   const closed = market === "CLOSED";
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-      <div className="space-y-5">
-        <Card className="p-6">
+    <div className="space-y-8">
+    <Intro />
+    <div className="grid gap-8 lg:grid-cols-[1.45fr_1fr]">
+      <div className="space-y-8">
+        <Card className="p-7 md:p-8">
           <div className="text-[13px] text-ink-3">Your vault · {short(v.address)}</div>
           <div className="serif mt-1 text-[56px] leading-none num">{usd(v.total)}</div>
           <div className="mt-2 text-[14px] text-ink-2">
@@ -333,11 +359,11 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
         {net.key === "demo" && sandbox && <Scenarios net={net} v={v} kit={sandbox} actor={actor} onMoved={load} />}
 
         <div>
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="serif text-[28px]">What Suuru did</h2>
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="serif text-[32px]">What Suuru did</h2>
             <span className="text-[13px] text-ink-3">updates every 6 s</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-4">
             {trail === null && <Skeleton className="h-28" />}
             {trail?.length === 0 && (
               <Card className="p-5 text-ink-2">
@@ -350,13 +376,52 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
         </div>
       </div>
 
-      <div className="space-y-5">
+      <div className="space-y-8">
         <WatcherCard net={net} v={v} w={w} />
         <RulesCard v={v} />
         <LeashCard net={net} v={v} actor={actor} onDone={load} />
         <OwnerCard net={net} v={v} actor={actor} onDone={load} />
       </div>
     </div>
+    </div>
+  );
+}
+
+function Intro() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try {
+      setOpen(localStorage.getItem("suuru.intro") !== "seen");
+    } catch {}
+  }, []);
+  if (!open) return null;
+  const close = () => {
+    setOpen(false);
+    try {
+      localStorage.setItem("suuru.intro", "seen");
+    } catch {}
+  };
+  return (
+    <Card className="p-7">
+      <div className="flex items-start justify-between gap-4">
+        <h2 className="serif text-[28px]">How to read this page</h2>
+        <Button variant="ghost" onClick={close}>Got it</Button>
+      </div>
+      <ol className="mt-5 grid gap-6 md:grid-cols-4">
+        {[
+          ["Your vault", "What you own. Each stock has a truth meter: the dot is the traded price, the green tick is the real price."],
+          ["Try a scenario", "Crash or squeeze your own sandbox stock. It is a real trade on testnet."],
+          ["What Suuru did", "Each action in three steps: the trade it saw, the decision on Reactive, what your vault did, and how fast."],
+          ["Your watcher", "Your own contract on Reactive Network. Alive, fuelled, and you can ask Reactive to check its health."],
+        ].map(([t, d], i) => (
+          <li key={t}>
+            <div className="num text-[13px] text-accent">0{i + 1}</div>
+            <div className="mt-1 font-medium">{t}</div>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">{d}</p>
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 
@@ -382,12 +447,12 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
     }
   };
   return (
-    <Card className="p-5">
+    <Card className="p-7">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-medium">Try a scenario on your sandbox</h3>
         <span className="text-[12px] text-ink-3">{closed ? "Market closed now: weekend rules apply" : market === "EXTENDED" ? "After hours now: weekday rules apply" : "Market open now: weekday rules apply"}</span>
       </div>
-      <div className="mt-3 grid gap-2 md:grid-cols-3">
+      <div className="mt-5 grid gap-3 md:grid-cols-3">
         <Button variant="quiet" busy={busy === "Crash NVDA"} onClick={() => doMove("Crash NVDA", nv, closed ? 0.82 : 0.9)}>
           {closed ? "Crash NVDA 18%" : "Crash NVDA 10%"}
         </Button>
@@ -412,7 +477,7 @@ function WatcherCard({ net, v, w }: { net: Network; v: VaultState; w: WatcherSta
   const fuel = w ? Number(formatEther(w.reserves)) : 0;
   const late = v.lastAlive && Date.now() / 1000 - v.lastAlive > 45 * 60;
   return (
-    <Card className="p-5">
+    <Card className="p-7">
       <div className="flex items-center justify-between">
         <h3 className="font-medium">Your watcher on Reactive</h3>
         <Pill tone={!w?.exists ? "gap" : late ? "loss" : "truth"}>{!w ? "…" : !w.exists ? "being born" : late ? "late" : "alive"}</Pill>
@@ -431,11 +496,51 @@ function WatcherCard({ net, v, w }: { net: Network; v: VaultState; w: WatcherSta
         <dd className="num text-right">{fuel.toFixed(3)} {net.reactive.nativeCurrency.symbol}</dd>
       </dl>
       <div className="mt-2"><FuelGauge reserves={fuel} /></div>
-      <p className="mt-3 text-[12px] text-ink-3">
-        It hears every trade in your pools and every real-price update, keeps the market clock, and calls your vault when your rules say so.
-        Failed calls are retried once with more gas.
+      {w?.exists && fuel < 0.05 && (
+        <p className="mt-3 rounded-[8px] border border-loss/40 p-3 text-[13px] text-loss">
+          Out of fuel: your watcher cannot react until it is refilled. Suuru&apos;s sponsor tops watchers up; if this stays, tell us on the status page.
+        </p>
+      )}
+      <p className="mt-4 text-[13px] leading-relaxed text-ink-3">
+        What is this? Your own contract on Reactive Network. It hears every trade in your pools and every real-price update, keeps the
+        market clock, and calls your vault when your rules say so. Its fuel is paid for by Suuru.
       </p>
+      <CheckWatcher net={net} rc={v.watcher} />
     </Card>
+  );
+}
+
+function CheckWatcher({ net, rc }: { net: Network; rc: Address }) {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ health: string; subs: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const check = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await fetch(`${net.worker}/check?rc=${rc}&network=${net.key === "mainnet" ? "mainnet" : "lasna"}`);
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      const first = (t: string) => (t.split("\n")[0] || "").replace(/\*\*/g, "");
+      setRes({ health: first(j.health.text), subs: first(j.subscriptions.text) });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-5 border-t border-hairline pt-5">
+      <Button variant="quiet" busy={busy} onClick={check}>Ask Reactive to check my watcher</Button>
+      {res && (
+        <div className="land mt-4 space-y-2 rounded-[8px] border border-hairline bg-raised p-4 text-[13px]">
+          <div className="text-ink-3">Answer from Reactive&apos;s own diagnosis service (Reactive MCP):</div>
+          <div>{res.health}</div>
+          <div>{res.subs}</div>
+        </div>
+      )}
+      {err && <div className="mt-3 text-[13px] text-loss">{err}</div>}
+    </div>
   );
 }
 
@@ -449,7 +554,7 @@ function RulesCard({ v }: { v: VaultState }) {
     ["Caps", `${usd(r.perActionCap)} per action, ${usd(r.perDayCap)} per day, ${Math.round(r.cooldown / 60)} min apart`],
   ];
   return (
-    <Card className="p-5">
+    <Card className="p-7">
       <h3 className="font-medium">Your rules</h3>
       <dl className="mt-3 space-y-2.5 text-[14px]">
         {rows.map(([k, val]) => (
@@ -469,7 +574,7 @@ function LeashCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
   const [busy, setBusy] = useState(false);
   const none = v.agent === "0x0000000000000000000000000000000000000000";
   return (
-    <Card className="p-5">
+    <Card className="p-7">
       <div className="flex items-center justify-between">
         <h3 className="font-medium">Leash for your trading bot</h3>
         {!none && <Pill tone={v.agentFrozen ? "loss" : "truth"}>{v.agentFrozen ? "frozen by Reactive" : "allowed"}</Pill>}
@@ -491,19 +596,54 @@ function LeashCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
 
 function OwnerCard({ net, v, actor, onDone }: { net: Network; v: VaultState; actor: ReturnType<typeof useActor>; onDone: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [wallet, setWallet] = useState<{ token: Address; symbol: string; bal: bigint; dec: number }[]>([]);
+  useEffect(() => {
+    if (!actor.address) return;
+    const c = originClient(net);
+    const list = [...v.holdings.map((h) => ({ token: h.token, symbol: h.symbol, dec: h.dec })), { token: net.usd!, symbol: net.usdSymbol, dec: 6 }];
+    Promise.all(list.map(async (t) => ({ ...t, bal: await c.readContract({ address: t.token, abi: tokenAbi, functionName: "balanceOf", args: [actor.address!] }) })))
+      .then((r) => setWallet(r.filter((x) => x.bal > 0n)))
+      .catch(() => {});
+  }, [net, v, actor.address]);
   const run = async (k: string, f: () => Promise<unknown>) => {
     setBusy(k);
     try { await f(); onDone(); } finally { setBusy(null); }
   };
   return (
-    <Card className="p-5">
+    <Card className="p-7">
       <h3 className="font-medium">Yours, always</h3>
       <p className="mt-1 text-[13px] text-ink-2">No admin, no upgrade. Pause the rules or take everything out at any time, even without this website.</p>
+      {wallet.length > 0 && (
+        <div className="mt-4 rounded-[8px] border border-hairline bg-raised p-4 text-[13px]">
+          <div className="text-ink-3">In your wallet, outside the vault (Suuru is not looking after these):</div>
+          <div className="num mt-1.5">{wallet.map((t) => `${(Number(t.bal) / 10 ** t.dec).toFixed(t.dec === 6 ? 2 : 4)} ${t.symbol}`).join(" · ")}</div>
+          <Button
+            className="mt-3"
+            variant="quiet"
+            busy={busy === "back"}
+            disabled={!actor.wallet}
+            onClick={() => run("back", async () => { for (const t of wallet) await deposit(net, actor.wallet!, t.token, v.address, t.bal); })}
+          >
+            Put it back in the vault
+          </Button>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="quiet" busy={busy === "pause"} disabled={!actor.wallet} onClick={() => run("pause", () => setPaused(net, actor.wallet!, v.address, !v.paused))}>
           {v.paused ? "Resume" : "Pause"}
         </Button>
-        <Button variant="ghost" busy={busy === "withdraw"} disabled={!actor.wallet} onClick={() => run("withdraw", async () => { for (const h of v.holdings) await withdrawAll(net, actor.wallet!, v.address, h.token); await withdrawAll(net, actor.wallet!, v.address, net.usd!); })}>
+        <Button
+          variant="ghost"
+          busy={busy === "withdraw"}
+          disabled={!actor.wallet || v.total === 0n}
+          onClick={() => {
+            if (!confirm(`Move everything (${usd(v.total)}) from your vault back to your wallet? Suuru will have nothing left to look after until you put it back.`)) return;
+            run("withdraw", async () => {
+              for (const h of v.holdings) if (h.balance > 0n) await withdrawAll(net, actor.wallet!, v.address, h.token);
+              if (v.cash > 0n) await withdrawAll(net, actor.wallet!, v.address, net.usd!);
+            });
+          }}
+        >
           Withdraw everything
         </Button>
         {net.key === "demo" && (

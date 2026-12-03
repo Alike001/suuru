@@ -142,6 +142,22 @@ function cors(env, req) {
   return { "access-control-allow-origin": ok ? origin : "null", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", vary: "origin" };
 }
 
+// Reactive's official MCP server (https://dev.reactive.network/reactive-mcp). It refuses browser calls (CORS), so the
+// app asks through here. Only read-only diagnosis tools, only for a contract address, only Lasna or mainnet.
+const MCP = "https://mcp.rnk.dev/mcp";
+async function mcpTool(name, args) {
+  const res = await fetch(MCP, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+  });
+  const text = await res.text();
+  const line = text.split("\n").find((l) => l.startsWith("data: ")) || text;
+  const j = JSON.parse(line.replace(/^data: /, ""));
+  const r = j.result || {};
+  return { text: (r.content && r.content[0] && r.content[0].text) || "", data: r.structuredContent || null };
+}
+
 /** One retry: Workers occasionally lose a connection; SuuruOps makes a repeated drip or sync harmless. */
 async function retry(fn) {
   try {
@@ -169,13 +185,24 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") {
-      return json({ name: "suuru-worker", network: "base-sepolia (testnet only)", jobs: ["mirror every minute", "GET /status (mirror health, no transaction)", "POST /fund"] }, 200, h);
+      return json({ name: "suuru-worker", network: "base-sepolia (testnet only)", jobs: ["mirror every minute", "GET /status (mirror health, no transaction)", "GET /check?rc= (Reactive MCP health check)", "POST /fund"] }, 200, h);
     }
     if (req.method === "GET" && url.pathname === "/status") {
       try {
         return json(await mirror(env, true), 200, h);
       } catch (e) {
         return json({ error: String(e.message).slice(0, 200) }, 502, h);
+      }
+    }
+    if (req.method === "GET" && url.pathname === "/check") {
+      const rc = url.searchParams.get("rc") || "";
+      const network = url.searchParams.get("network") === "mainnet" ? "mainnet" : "lasna";
+      if (!isAddress(rc)) return json({ error: "rc must be a contract address" }, 400, h);
+      try {
+        const [health, subs] = await Promise.all([mcpTool("get_rc_health", { rc, network }), mcpTool("list_subscriptions", { rc, network })]);
+        return json({ source: "Reactive MCP (mcp.rnk.dev)", network, health, subscriptions: subs }, 200, h);
+      } catch (e) {
+        return json({ error: "Reactive MCP did not answer, try again", detail: String(e.message).slice(0, 120) }, 502, h);
       }
     }
     if (req.method === "POST" && url.pathname === "/fund") {

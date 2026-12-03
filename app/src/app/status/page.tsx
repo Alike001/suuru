@@ -62,7 +62,10 @@ export default function Status() {
       </Card>
 
       <Card className="p-5">
-        <h2 className="font-medium">Launcher on {n.reactive.name}</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="font-medium">Launcher on {n.reactive.name}</h2>
+          {launcher && <Pill tone={Number(formatEther(launcher.pot)) < 10 ? "loss" : "truth"}>{Number(formatEther(launcher.pot)) < 10 ? "sponsor pot low" : "sponsor pot healthy"}</Pill>}
+        </div>
         <dl className="mt-3 grid grid-cols-2 gap-y-2 text-[14px] md:grid-cols-4">
           <dt className="text-ink-3">Watchers born</dt><dd className="num">{launcher ? String(launcher.launched) : "…"}</dd>
           <dt className="text-ink-3">Sponsor pot</dt><dd className="num">{launcher ? `${Number(formatEther(launcher.pot)).toFixed(2)} ${n.reactive.nativeCurrency.symbol}` : "…"}</dd>

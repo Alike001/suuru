@@ -188,6 +188,7 @@ const ACTED = parseAbiItem("event Acted(uint8 indexed signal, uint8 indexed i, u
 const SKIPPED = parseAbiItem("event Skipped(uint8 indexed signal, uint8 indexed i, string why)");
 const REBALANCED = parseAbiItem("event Rebalanced(uint8 indexed from, uint8 indexed to, uint256 amountIn, uint256 amountOut)");
 const REPORT = parseAbiItem("event WeekendReport(uint256 closedAt, uint256 reportedAt, uint256 valueIfHeld, uint256 valueNow, uint16 actions)");
+const WITHDRAWN = parseAbiItem("event Withdrawn(address indexed token, uint256 amount)");
 const ALIVE = parseAbiItem("event Alive(uint256 at, uint8 market)");
 const SWAP = parseAbiItem("event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)");
 const DECIDED = parseAbiItem("event Decided(uint8 indexed signal, uint8 indexed i, uint256 pool8, uint256 real8, uint8 market)");
@@ -197,7 +198,7 @@ export const SIGNALS = ["", "Stop-loss", "Squeeze sale", "Buy-back"];
 export const MARKETS = ["open", "after hours", "closed"];
 
 export type TrailStep = { label: string; detail: string; chain: "origin" | "reactive"; tx?: string; block?: bigint; at?: number };
-export type Trail = { kind: "acted" | "skipped" | "rebalanced" | "withheld" | "report"; title: string; steps: TrailStep[]; seconds?: number; at: number; good?: boolean };
+export type Trail = { kind: "acted" | "skipped" | "rebalanced" | "withheld" | "report" | "moved"; title: string; steps: TrailStep[]; seconds?: number; at: number; good?: boolean };
 
 async function logsBack(c: PublicClient, address: Address | Address[], events: readonly unknown[], blocks: bigint, step = 1999n) {
   const head = await c.getBlockNumber();
@@ -217,7 +218,7 @@ export async function readTrail(net: Network, v: VaultState, blocks = 20_000n): 
   const r = reactiveClient(net);
   const pools = v.holdings.map((h) => h.pool);
   const [vlogs, slogs, wlogs] = await Promise.all([
-    logsBack(o, v.address, [ACTED, SKIPPED, REBALANCED, REPORT], blocks),
+    logsBack(o, v.address, [ACTED, SKIPPED, REBALANCED, REPORT, WITHDRAWN], blocks),
     logsBack(o, pools, [SWAP], blocks),
     logsBack(r, v.watcher, [DECIDED, WITHHELD], 20_000n, 4999n).catch(() => []),
   ]);
@@ -233,6 +234,19 @@ export async function readTrail(net: Network, v: VaultState, blocks = 20_000n): 
   for (const raw of vlogs) {
     const l = L(raw);
     const at = await timeOf(o, l.blockNumber);
+    if (l.eventName === "Withdrawn") {
+      const tok = String(l.args.token).toLowerCase();
+      const h = v.holdings.find((x) => x.token.toLowerCase() === tok);
+      const sym = h ? h.symbol : tok === "0x0000000000000000000000000000000000000000" ? "ETH" : net.usdSymbol;
+      const dec = h ? h.dec : sym === "ETH" ? 18 : 6;
+      trails.push({
+        kind: "moved",
+        title: `You moved ${sym} to your wallet`,
+        at,
+        steps: [{ label: "Withdrawn by you", detail: `${(Number(l.args.amount) / 10 ** dec).toFixed(dec === 6 ? 2 : 4)} ${sym} left the vault for your wallet`, chain: "origin", tx: l.transactionHash, block: l.blockNumber, at }],
+      });
+      continue;
+    }
     if (l.eventName === "WeekendReport") {
       const a = l.args;
       const diff = Number(a.valueNow - a.valueIfHeld) / 1e6;

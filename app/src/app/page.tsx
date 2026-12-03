@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { Card, Pill, Skeleton } from "@/components/ui";
 import { TruthMeter } from "@/components/signature";
 import { MarketPill } from "@/components/header";
+import { WeekendReplay } from "@/components/replay";
+import { HowItWorksFlow } from "@/components/flow";
 import { useMood } from "@/components/mood";
 import { NAMES, NETWORKS } from "@/config/networks";
 
@@ -54,7 +56,7 @@ function LiveRobinhood() {
 export default function Home() {
   return (
     <main className="mx-auto max-w-6xl px-4">
-      <section className="grid gap-10 py-14 md:grid-cols-[1.05fr_1fr] md:py-20">
+      <section className="grid gap-12 py-16 md:grid-cols-[1.05fr_1fr] md:py-24">
         <div>
           <Pill tone="accent">Built on Reactive Network · Robinhood Chain</Pill>
           <h1 className="serif mt-5 text-[44px] leading-[1.02] md:text-[64px]">
@@ -81,23 +83,35 @@ export default function Home() {
         <LiveRobinhood />
       </section>
 
-      <section className="grid gap-4 border-t border-hairline py-14 md:grid-cols-3">
+      <section className="border-t border-hairline py-20 md:py-28">
+        <h2 className="serif text-[40px] leading-tight">The problem, in numbers</h2>
+        <p className="mt-3 max-w-2xl text-[16px] text-ink-2">Stock tokens never close. The market they follow does. These are real, sourced numbers.</p>
+        <div className="mt-12 grid gap-10 md:grid-cols-3">
         {[
           ["59%", "of stock-token trading on Robinhood Chain happened outside US market hours, $532M of it on weekends (24 Sep – 23 Oct 2026).", "Crypto Briefing, 25 Oct 2026"],
           ["$166.86", "is what the AMC token traded at over a weekend, while real AMC shares had closed Friday at $2.59. It crashed back on Monday.", "Bankless, 3 Sep 2026"],
           ["0 updates", "from the NVDA, AAPL, TSLA and SPY price feeds over the 20–22 Nov weekend, while one NVDA pool traded $3.1M up to 4.4% away.", "Measured on Robinhood Chain by Suuru"],
         ].map(([big, text, src]) => (
           <div key={big} className="py-2">
-            <div className="serif text-[44px] leading-none">{big}</div>
-            <p className="mt-3 text-[15px] text-ink-2">{text}</p>
-            <p className="mt-2 text-[12px] text-ink-3">{src}</p>
+            <div className="serif text-[52px] leading-none">{big}</div>
+            <p className="mt-4 text-[15px] leading-relaxed text-ink-2">{text}</p>
+            <p className="mt-3 text-[12px] text-ink-3">{src}</p>
           </div>
         ))}
+        </div>
       </section>
 
-      <section className="border-t border-hairline py-14">
-        <h2 className="serif text-[36px]">What Suuru does for you</h2>
-        <div className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-2">
+      <section className="border-t border-hairline py-20 md:py-28">
+        <WeekendReplay />
+      </section>
+
+      <section className="border-t border-hairline py-20 md:py-28">
+        <HowItWorksFlow />
+      </section>
+
+      <section className="border-t border-hairline py-20 md:py-28">
+        <h2 className="serif text-[40px]">What Suuru does for you</h2>
+        <div className="mt-12 grid gap-x-16 gap-y-12 md:grid-cols-2">
           {[
             ["Ignores fake weekend crashes", "While the market is closed, a dip must be deep and must last 30 minutes before Suuru sells. A crash in one thin pool, with Chainlink's 24/7 price not following, is held back."],
             ["Sells into weekend squeezes", "If your token trades far above the real price while the market sleeps, Suuru sells a part to the people overpaying, and buys it back at Monday's real price."],
@@ -107,14 +121,32 @@ export default function Home() {
             ["Tells you what it did", "Every action shows its full trail: the trade it saw, the decision on Reactive, the vault's transaction, and how many seconds it took. And a Monday report: your result vs. simply holding."],
           ].map(([h, p]) => (
             <div key={h}>
-              <div className="font-medium">{h}</div>
-              <p className="mt-1.5 text-[15px] text-ink-2">{p}</p>
+              <div className="text-[18px] font-medium">{h}</div>
+              <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{p}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline py-8 text-[13px] text-ink-3">
+      <section className="border-t border-hairline py-20 md:py-28">
+        <h2 className="serif text-[40px]">Three ways to try it</h2>
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {[
+            ["Demo", "No wallet, nothing to install. We make you a demo wallet with play money and your own sandbox stocks. Crash one and watch Suuru react.", "Start the demo", "/app/"],
+            ["Testnet", "Your own wallet on Base Sepolia. Test stocks follow real Robinhood Chain prices every minute, and freeze when the real ones do.", "Use testnet", "/app/"],
+            ["Mainnet", "Real stock tokens on Robinhood Chain, watched by Reactive Network. Same contracts, proven on a copy of mainnet.", "Read about mainnet", "/docs/demo/"],
+          ].map(([t, d, cta, href], i) => (
+            <Card key={t} className="flex flex-col p-7">
+              <div className="num text-[13px] text-ink-3">0{i + 1}</div>
+              <div className="serif mt-2 text-[30px]">{t}</div>
+              <p className="mt-3 flex-1 text-[15px] leading-relaxed text-ink-2">{d}</p>
+              <Link href={href} className="mt-6 inline-flex h-10 w-fit items-center rounded-[6px] border border-border bg-raised px-4 text-[14px] hover:bg-surface">{cta} →</Link>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline py-10 text-[13px] text-ink-3">
         <span>Suuru · an independent project for the Reactive Omni Buildathon. Not affiliated with Robinhood. Testnet uses play money.</span>
         <span className="flex gap-4">
           <Link href="/status/" className="hover:text-ink">Status</Link>

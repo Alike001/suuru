@@ -70,8 +70,10 @@ export const demoFinish = (net: Network, w: WalletClient) =>
     address: net.stage!,
     abi: stageAbi,
     functionName: "finish",
-    args: [0n, parseEther("0.001")], // the watcher's fuel is sponsored by the launcher; 0.001 for callbacks
-    value: parseEther("0.003"),
+    // 0.003 ETH buys the watcher 0.3 lREACT through Reactive's faucet: a floor, so it never starts at zero even if the
+    // sponsor pot is empty (problem #23). The launcher's sponsored birth fuel comes on top. 0.001 for callbacks.
+    args: [parseEther("0.003"), parseEther("0.001")],
+    value: parseEther("0.006"),
     gas: 9_000_000n,
   } as never);
 
