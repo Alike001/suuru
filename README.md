@@ -33,8 +33,9 @@ and sells, even when nothing real happened.
 Your stock tokens sit in **your own vault**. **Your own watcher**, a reactive contract on Reactive Network, hears every trade in your
 pools and every real-price update, keeps the **market clock** (open, after hours, closed, holidays) and runs **your rules**:
 
-- **A stop-loss with patience.** While the market is open: sell on an 8% fall. While it is closed: only on a 15% fall that lasts 30 minutes,
-  and only if Chainlink's 24/7 price agrees it is not one thin pool alone.
+- **A stop-loss with patience.** While the market is open: sell on an 8% fall, but only if the real price (Chainlink) falls with it, so a
+  pool dumped or manipulated on its own is refused. While it is closed: only on a 15% fall that lasts 30 minutes, and only if Chainlink's
+  24/7 price agrees it is not one thin pool alone.
 - **A squeeze seller.** While the market is closed and your token trades 20% above the real price, sell 25% into it; buy back at the reopen.
 - **Rebalancing** to your target mix, inside caps per action and per day.
 - **A leash for your trading bot**: too many trades or too much lost, and Reactive freezes it within seconds.
@@ -84,32 +85,41 @@ last real price) lives on-chain, and only the owner's own watcher can call the o
 | **Execution**: reactive transactions and callbacks on-chain | Mainnet: watcher born on Reactive mainnet in ~4 s, first callback on Robinhood Chain in ~8 s ([deployments/mainnet.md](deployments/mainnet.md)). Testnet: live stop-loss in 0.6 s; demo crash → sold in 1.6 s; no-wallet path ([deployments/testnet.md](deployments/testnet.md)) |
 | **Integration**: the reactive contract does real work | The watcher holds the market clock, patience timers, the 24/7 witness and the agent leash; it self-heals failed deliveries and asks for fuel. Without it you need a server and a trading key |
 | **Usefulness**: a problem real users have | 59% of stock-token volume trades while the market is closed; the measured weekend; the replay of a real stop-loss mistake |
-| **Craft**: code, demo, docs | 47 Foundry tests (forks of Base Sepolia and Robinhood mainnet, a full reactive loop with a mocked system contract); the market clock checked against an independent model on 5,496 timestamps; a live app with a no-wallet demo; [docs](https://suuru.iamalikex.tech/docs/) |
+| **Craft**: code, demo, docs | 48 Foundry tests (forks of Base Sepolia and Robinhood mainnet, a full reactive loop with a mocked system contract); the market clock checked against an independent model on 5,496 timestamps; a live app with a no-wallet demo; [docs](https://suuru.iamalikex.tech/docs/) |
 | **Track: a tool you would keep running, a clear personal purpose** | It looks after your own portfolio every night and weekend, all year |
 
 ## Proof on mainnet
 
+v2 (current, with the code-review fix):
+
 | | Network | Address / tx |
 |---|---|---|
-| SuuruLauncher | Reactive mainnet | [`0x56eAE658…2f4c`](https://reactscan.net/address/0x56eAE65851F641B2065c74A4e49e111cA1f42f4c) |
-| SuuruFactory | Robinhood Chain | [`0x56eAE658…2f4c`](https://robinhoodchain.blockscout.com/address/0x56eAE65851F641B2065c74A4e49e111cA1f42f4c) |
-| First vault start | Robinhood Chain | [`0xc73fb79f…`](https://robinhoodchain.blockscout.com/tx/0xc73fb79f024278910d0258606de4a4a128d1360640f5de07e583794ba380feb2) |
-| Its watcher, born ~4 s later | Reactive mainnet | [`0x245C468f…`](https://reactscan.net/address/0x245C468fF0ED68bEd1DCCF589e550Ac7F0E99B1f) |
-| Its first callback, ~8 s after the start | Robinhood Chain | [`0x953e4bc7…`](https://robinhoodchain.blockscout.com/tx/0x953e4bc720ef199136fe7073ec7e2ea90f353ec1d349411d39ccba21098f82ea) |
+| SuuruLauncher | Reactive mainnet | [`0x228C325A…72C3`](https://reactscan.net/address/0x228C325A67075B58C694A2a1549f842b1Af572C3) |
+| SuuruFactory | Robinhood Chain | [`0xCE7427CD…84BD`](https://robinhoodchain.blockscout.com/address/0xCE7427CD499c0755aD2697A10C03742658d784BD) |
+| First vault start | Robinhood Chain | [`0x070d8ada…`](https://robinhoodchain.blockscout.com/tx/0x070d8ada136873ab4ce746e159895e6d977ec2aa48e8b144e8703ae50fdae253) |
+| Its watcher, born ~4 s later | Reactive mainnet | see [deployments/mainnet.md](deployments/mainnet.md) |
+| Its first callback, ~5 s after the start | Robinhood Chain | [`0xa81b4e70…`](https://robinhoodchain.blockscout.com/tx/0xa81b4e70399146a2722c78db63c3b882f3912934424fc5759152d7c5271da078) |
+
+v1 (the same morning) was the first proof that Reactive callbacks reach Robinhood Chain at all: a watcher born in ~4 s and its first
+callback in ~8 s ([`0x953e4bc7…`](https://robinhoodchain.blockscout.com/tx/0x953e4bc720ef199136fe7073ec7e2ea90f353ec1d349411d39ccba21098f82ea)).
 
 Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Chain mainnet ([`test/VaultRobinhood.t.sol`](test/VaultRobinhood.t.sol)).
 
 ## Real problems we hit
 
-27 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md). A few:
+28 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
 - A watcher's birth must fit one reaction (900k gas): 742k for 5 stocks after packing storage.
 - The sponsor pot ran dry after 11 births and new watchers silently could not react; every demo start now also buys a fuel floor.
 - Robinhood's public RPC rate-limits Cloudflare's shared IPs.
+- Code review: a pool dumped on its own could trigger a stop-loss while the market is open; now the real price must agree.
+- A user funding a vault token by token let a timer rebalance a half-funded vault; the app now funds first, then starts.
 
 ## Safety and honest limits
+
+- **One set of rules per vault, up to 5 stocks chosen at the start.** Per-stock rules and adding stocks later are the next version.
 
 - The vault never sends tokens anywhere but to the owner, Uniswap or Reactive; caps, slippage limits and a re-check before every action.
 - **Not audited.** Small amounts only.
@@ -122,7 +132,7 @@ Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Ch
 | Path | What |
 |---|---|
 | [`src/`](src) | Vault, factory, rules, market clock, pool price; [`src/reactive/`](src/reactive) watcher and launcher; [`src/testnet/`](src/testnet) test kit, demo stage, ops helper |
-| [`test/`](test) | 47 tests, including forks of Base Sepolia and Robinhood Chain mainnet |
+| [`test/`](test) | 48 tests, including forks of Base Sepolia and Robinhood Chain mainnet |
 | [`script/`](script) | Deployments; [`script/config/RobinhoodMainnet.sol`](script/config/RobinhoodMainnet.sol) is the mainnet catalog with its sources |
 | [`app/`](app) | Next.js app (static), docs in MDX, [`app/DESIGN.md`](app/DESIGN.md) |
 | [`worker/`](worker) | Cloudflare worker: testnet price mirror, demo gas, Reactive MCP check |
