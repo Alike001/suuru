@@ -1,25 +1,141 @@
-# Suuru
+<p align="center"><img src="app/public/icon.svg" width="72" alt="" /></p>
 
-Patience for your stock tokens while Wall Street sleeps.
+<h1 align="center">Suuru</h1>
+<p align="center"><b>Patience for your stock tokens while Wall Street sleeps.</b></p>
+<p align="center">
+  <a href="https://suuru.iamalikex.tech"><b>Open the app</b></a> ·
+  <a href="https://suuru.iamalikex.tech/app/"><b>Try the demo, no wallet needed</b></a> ·
+  <a href="https://suuru.iamalikex.tech/status/"><b>Live status</b></a> ·
+  <a href="https://suuru.iamalikex.tech/docs/"><b>Docs</b></a>
+</p>
 
-*Sùúrù* is Yoruba for patience. Stock tokens trade around the clock, but the real market does not. Suuru keeps your rules running at night and over weekends, and before it touches your money it asks one question first: **is this price real right now?**
+Built for the **Reactive Omni Buildathon**, track **Set It and Forget It**. Live on **Reactive mainnet + Robinhood Chain** and on
+**Reactive Lasna + Base Sepolia**.
 
-Work in progress for the Reactive Omni Buildathon (track: Set It and Forget It).
+*Sùúrù* is Yoruba for patience: *"Sùúrù ni baba ìwà"*, patience is the father of good character.
 
-## Status
+## The problem
 
-- [x] Market clock: open, extended session or closed, from New York time and the NYSE holiday calendar 2026-2028. Checked against an independent model built on the IANA time zone database (5,496 timestamps).
-- [x] Rules: rebalance, stop-loss with patience on weekends, squeeze seller with buy-back at the reopen, caps and cooldown.
-- [x] Vault: holds your stocks, checks prices again before acting, caps every action, owner can always withdraw (no admin, no upgrade).
-- [x] Factory: one transaction starts your vault and fuels your watcher.
-- [x] Test kit (testnet only): Robinhood-shaped tokens, Chainlink-style feeds that freeze like the real ones, Uniswap v3 pools.
-- [x] Robinhood mainnet settings (`script/config/RobinhoodMainnet.sol`), proven on a mainnet fork: the vault buys real NVDA, TSLA and SPY through the real pools and sells them back.
-- [x] Watcher and launcher on Reactive: market clock, rules, 24/7 witness, heartbeat, self-healing delivery, refuel and catch-up, agent leash. Full loop tested (factory Start -> launcher -> watcher -> callbacks -> vault -> back to the watcher).
-- [ ] Live on testnet, app
+Stock tokens on Robinhood Chain trade every hour of every day. The market they follow does not. When it is closed, the official price
+stops moving, trading gets thin, and a token can drift far from what the share is worth. A normal stop-loss only sees "the price fell"
+and sells, even when nothing real happened.
 
-## Run the tests
+| Fact | Source |
+|---|---|
+| 59% of stock-token DEX volume on Robinhood Chain traded outside US market hours, $532M on weekends (24 Sep – 23 Oct 2026) | [Crypto Briefing, 25 Oct 2026](https://cryptobriefing.com/robinhood-chain-stock-tokens-after-hours-trading/) |
+| The AMC token traded at $166.86 over a weekend while AMC had closed at $2.59 | [Bankless, 3 Sep 2026](https://www.bankless.com/read/the-stock-paired-memecoin-squeeze-is-a-lie) |
+| From Fri 8 pm to Sun 8 pm ET (20–22 Nov), the NVDA, AAPL, TSLA and SPY Chainlink feeds updated **0 times**, while one NVDA pool traded **14,127 times, $3.1M**, up to **4.4%** away | Measured on Robinhood Chain mainnet ([`tools/measure_weekend.py`](tools/measure_weekend.py)) |
+| That weekend a 1.5% stop-loss sold NVDA at **$128.03**; the real market reopened at **$133.43** and NVDA was **$148.95** on Monday morning | Same data, [replayed on the home page](https://suuru.iamalikex.tech) |
+| Reactive's own Robinhood post names "weekend feed gaps" and "agent limits" as open problems | [blog.reactive.network](https://blog.reactive.network/reactivexrobinhood/) |
+
+## The idea
+
+Your stock tokens sit in **your own vault**. **Your own watcher**, a reactive contract on Reactive Network, hears every trade in your
+pools and every real-price update, keeps the **market clock** (open, after hours, closed, holidays) and runs **your rules**:
+
+- **A stop-loss with patience.** While the market is open: sell on an 8% fall. While it is closed: only on a 15% fall that lasts 30 minutes,
+  and only if Chainlink's 24/7 price agrees it is not one thin pool alone.
+- **A squeeze seller.** While the market is closed and your token trades 20% above the real price, sell 25% into it; buy back at the reopen.
+- **Rebalancing** to your target mix, inside caps per action and per day.
+- **A leash for your trading bot**: too many trades or too much lost, and Reactive freezes it within seconds.
+- **A weekend report**: your result vs. simply holding, on-chain.
+
+One transaction starts everything. You never hold REACT: the launcher sponsors your watcher's fuel.
+
+## Try it
+
+1. **Demo (no wallet):** [suuru.iamalikex.tech/app](https://suuru.iamalikex.tech/app/) → *Start the demo*. The app makes a demo wallet in your
+   browser, the Suuru worker sends it test ETH, and it builds your own sandbox: your NVDA and GME at today's real prices, $1,000 of play
+   money in a real vault, and your own watcher on Reactive Lasna (born about 5 s later). Press *Crash NVDA* and watch the trail:
+   **trade seen → Reactive decided → vault acted, about 1.6 s**.
+2. **Testnet:** your own wallet on Base Sepolia. Test stocks follow real Robinhood prices every minute and freeze when the real ones do.
+3. **Mainnet:** your wallet on Robinhood Chain, real stock tokens, USDG.
+
+## How it works
+
+```
+ Robinhood Chain (Base Sepolia on testnet)          Reactive Network (Lasna on testnet)
+ ┌──────────────────────────────┐   Start event    ┌──────────────────────────────────┐
+ │ SuuruFactory  ── start() ────┼─────────────────▶│ SuuruLauncher ── CREATE2 ──┐     │
+ │   └─ SuuruVault (yours)      │                  │   sponsors fuel            ▼     │
+ │        ▲  act / tick / sync  │   callbacks      │            SuuruWatcher (yours)  │
+ │        └─────────────────────┼◀─────────────────┤  hears: pool swaps, Chainlink    │
+ │ Uniswap v3 pools · Chainlink │   events         │  rounds, vault events, its own   │
+ │ feeds (24/5 and 24/7)  ──────┼─────────────────▶│  failed deliveries, ~17 min cron │
+ └──────────────────────────────┘                  └──────────────────────────────────┘
+```
+
+- **[`SuuruVault`](src/SuuruVault.sol)** holds your tokens, checks every signal again with its own prices before it moves anything, and only
+  trades between your chosen stocks and dollars. No admin, no upgrade; you can always withdraw.
+- **[`SuuruWatcher`](src/reactive/SuuruWatcher.sol)** runs the [market clock](src/lib/MarketClock.sol) and the [rules](src/lib/SuuruRules.sol).
+- **[`SuuruLauncher`](src/reactive/SuuruLauncher.sol)** creates each owner's watcher at the address the factory already funded, and sponsors fuel.
+- **[`SuuruFactory`](src/SuuruFactory.sol)** checks every pinned pool and feed at deployment and starts a vault in one transaction.
+
+### Why Reactive, and not a bot
+
+Without Reactive you would run a server that watches every trade and every price update all weekend, with a funded key that can trade
+users' money. With Reactive the watching is a contract: the subscriptions are the trigger, the state (market clock, patience timers,
+last real price) lives on-chain, and only the owner's own watcher can call the owner's vault.
+
+## How Suuru meets the judging criteria
+
+| Criterion | Proof |
+|---|---|
+| **Execution**: reactive transactions and callbacks on-chain | Mainnet: watcher born on Reactive mainnet in ~4 s, first callback on Robinhood Chain in ~8 s ([deployments/mainnet.md](deployments/mainnet.md)). Testnet: live stop-loss in 0.6 s; demo crash → sold in 1.6 s; no-wallet path ([deployments/testnet.md](deployments/testnet.md)) |
+| **Integration**: the reactive contract does real work | The watcher holds the market clock, patience timers, the 24/7 witness and the agent leash; it self-heals failed deliveries and asks for fuel. Without it you need a server and a trading key |
+| **Usefulness**: a problem real users have | 59% of stock-token volume trades while the market is closed; the measured weekend; the replay of a real stop-loss mistake |
+| **Craft**: code, demo, docs | 47 Foundry tests (forks of Base Sepolia and Robinhood mainnet, a full reactive loop with a mocked system contract); the market clock checked against an independent model on 5,496 timestamps; a live app with a no-wallet demo; [docs](https://suuru.iamalikex.tech/docs/) |
+| **Track: a tool you would keep running, a clear personal purpose** | It looks after your own portfolio every night and weekend, all year |
+
+## Proof on mainnet
+
+| | Network | Address / tx |
+|---|---|---|
+| SuuruLauncher | Reactive mainnet | [`0x56eAE658…2f4c`](https://reactscan.net/address/0x56eAE65851F641B2065c74A4e49e111cA1f42f4c) |
+| SuuruFactory | Robinhood Chain | [`0x56eAE658…2f4c`](https://robinhoodchain.blockscout.com/address/0x56eAE65851F641B2065c74A4e49e111cA1f42f4c) |
+| First vault start | Robinhood Chain | [`0xc73fb79f…`](https://robinhoodchain.blockscout.com/tx/0xc73fb79f024278910d0258606de4a4a128d1360640f5de07e583794ba380feb2) |
+| Its watcher, born ~4 s later | Reactive mainnet | [`0x245C468f…`](https://reactscan.net/address/0x245C468fF0ED68bEd1DCCF589e550Ac7F0E99B1f) |
+| Its first callback, ~8 s after the start | Robinhood Chain | [`0x953e4bc7…`](https://robinhoodchain.blockscout.com/tx/0x953e4bc720ef199136fe7073ec7e2ea90f353ec1d349411d39ccba21098f82ea) |
+
+Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Chain mainnet ([`test/VaultRobinhood.t.sol`](test/VaultRobinhood.t.sol)).
+
+## Real problems we hit
+
+27 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md). A few:
+
+- Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
+- A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
+- A watcher's birth must fit one reaction (900k gas): 742k for 5 stocks after packing storage.
+- The sponsor pot ran dry after 11 births and new watchers silently could not react; every demo start now also buys a fuel floor.
+- Robinhood's public RPC rate-limits Cloudflare's shared IPs.
+
+## Safety and honest limits
+
+- The vault never sends tokens anywhere but to the owner, Uniswap or Reactive; caps, slippage limits and a re-check before every action.
+- **Not audited.** Small amounts only.
+- The testnet stocks follow real prices through a Cloudflare worker ([`worker/`](worker)); mainnet needs no mirror.
+- Demo sandbox prices are yours to move: the demo shows behaviour, not markets.
+- Stock tokens are not shares. Nothing here is advice. Suuru is not affiliated with Robinhood.
+
+## Code map
+
+| Path | What |
+|---|---|
+| [`src/`](src) | Vault, factory, rules, market clock, pool price; [`src/reactive/`](src/reactive) watcher and launcher; [`src/testnet/`](src/testnet) test kit, demo stage, ops helper |
+| [`test/`](test) | 47 tests, including forks of Base Sepolia and Robinhood Chain mainnet |
+| [`script/`](script) | Deployments; [`script/config/RobinhoodMainnet.sol`](script/config/RobinhoodMainnet.sol) is the mainnet catalog with its sources |
+| [`app/`](app) | Next.js app (static), docs in MDX, [`app/DESIGN.md`](app/DESIGN.md) |
+| [`worker/`](worker) | Cloudflare worker: testnet price mirror, demo gas, Reactive MCP check |
+| [`deployments/`](deployments) | Every address and proof transaction |
+
+## Run it
 
 ```sh
-forge test                       # includes forks of Base Sepolia and Robinhood Chain mainnet (public RPCs)
-python3 tools/clock_vectors.py   # regenerates test/vectors/clock.json
+forge test                                  # contracts (fork tests use public RPCs)
+cd app && npm install && npm run dev        # the app on localhost:3000
+python3 tools/clock_vectors.py              # regenerate the market clock test vectors
 ```
+
+## License
+
+MIT.
