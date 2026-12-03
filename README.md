@@ -85,7 +85,7 @@ last real price) lives on-chain, and only the owner's own watcher can call the o
 | **Execution**: reactive transactions and callbacks on-chain | Mainnet: watcher born on Reactive mainnet in ~4 s, first callback on Robinhood Chain in ~8 s ([deployments/mainnet.md](deployments/mainnet.md)). Testnet: live stop-loss in 0.6 s; demo crash → sold in 1.6 s; no-wallet path ([deployments/testnet.md](deployments/testnet.md)) |
 | **Integration**: the reactive contract does real work | The watcher holds the market clock, patience timers, the 24/7 witness and the agent leash; it self-heals failed deliveries and asks for fuel. Without it you need a server and a trading key |
 | **Usefulness**: a problem real users have | 59% of stock-token volume trades while the market is closed; the measured weekend; the replay of a real stop-loss mistake |
-| **Craft**: code, demo, docs | 48 Foundry tests (forks of Base Sepolia and Robinhood mainnet, a full reactive loop with a mocked system contract); the market clock checked against an independent model on 5,496 timestamps; a live app with a no-wallet demo; [docs](https://suuru.iamalikex.tech/docs/) |
+| **Craft**: code, demo, docs | 63 Foundry tests (forks of Base Sepolia and Robinhood mainnet, a full reactive loop with a mocked system contract); the market clock checked against an independent model on 5,496 timestamps; a live app with a no-wallet demo; [docs](https://suuru.iamalikex.tech/docs/) |
 | **Track: a tool you would keep running, a clear personal purpose** | It looks after your own portfolio every night and weekend, all year |
 
 ## Proof on mainnet
@@ -107,7 +107,7 @@ Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Ch
 
 ## Real problems we hit
 
-28 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
+33 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
@@ -120,19 +120,31 @@ Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Ch
 ## Safety and honest limits
 
 - **One set of rules per vault, up to 5 stocks chosen at the start.** Per-stock rules and adding stocks later are the next version.
-
 - The vault never sends tokens anywhere but to the owner, Uniswap or Reactive; caps, slippage limits and a re-check before every action.
 - **Not audited.** Small amounts only.
 - The testnet stocks follow real prices through a Cloudflare worker ([`worker/`](worker)); mainnet needs no mirror.
 - Demo sandbox prices are yours to move: the demo shows behaviour, not markets.
 - Stock tokens are not shares. Nothing here is advice. Suuru is not affiliated with Robinhood.
 
+## Who pays for the watching
+
+Every reaction on Reactive Network costs REACT, and Reactive does not pay it for anyone. Suuru does: the launcher keeps a **sponsor
+pot** and gives each new watcher its first fuel and a daily top-up, so users never touch REACT. Each vault pays its own deliveries on
+its chain from a little ETH put in at the start. A watcher costs a few cents a month; after the hackathon Suuru would cover the pot
+with a small fee per action (or let users top up their own watcher). The pots are visible on the [status page](https://suuru.iamalikex.tech/status/).
+
+## Next
+
+- Rules per stock, and adding stocks to a running vault.
+- More stocks from the Robinhood token list (each needs its pool and Chainlink feed checked, as the five are).
+- An audit before real amounts.
+
 ## Code map
 
 | Path | What |
 |---|---|
 | [`src/`](src) | Vault, factory, rules, market clock, pool price; [`src/reactive/`](src/reactive) watcher and launcher; [`src/testnet/`](src/testnet) test kit, demo stage, ops helper |
-| [`test/`](test) | 48 tests, including forks of Base Sepolia and Robinhood Chain mainnet |
+| [`test/`](test) | 63 tests, including forks of Base Sepolia and Robinhood Chain mainnet |
 | [`script/`](script) | Deployments; [`script/config/RobinhoodMainnet.sol`](script/config/RobinhoodMainnet.sol) is the mainnet catalog with its sources |
 | [`app/`](app) | Next.js app (static), docs in MDX, [`app/DESIGN.md`](app/DESIGN.md) |
 | [`worker/`](worker) | Cloudflare worker: testnet price mirror, demo gas, Reactive MCP check |
