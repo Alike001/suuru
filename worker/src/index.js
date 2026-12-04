@@ -7,6 +7,7 @@
 import { createWalletClient, http, fallback, encodeFunctionData, decodeFunctionResult, isAddress, getAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
+import { alerts, onUpdate } from "./telegram.js";
 
 // Robinhood's own RPC rate-limits Cloudflare's shared IPs (HTTP 429), so try public endpoints in order.
 const RH = ["https://robinhood-rpc.publicnode.com", "https://robinhood.drpc.org", "https://rpc.mainnet.chain.robinhood.com"];
@@ -173,7 +174,13 @@ async function retry(fn) {
 const json = (body, status, headers) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
 
 export default {
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      alerts(env, event.scheduledTime).then(
+        (r) => console.log(JSON.stringify(r)),
+        (e) => console.error("telegram alerts failed: " + e.message),
+      ),
+    );
     ctx.waitUntil(
       mirror(env).then(
         (r) => console.log(JSON.stringify(r)),
@@ -186,6 +193,7 @@ export default {
     const h = cors(env, req);
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     const url = new URL(req.url);
+    if (req.method === "POST" && url.pathname === "/tg") return onUpdate(req, env, mcpTool);
     if (req.method === "GET" && url.pathname === "/") {
       return json({ name: "suuru-worker", network: "base-sepolia (testnet only)", jobs: ["mirror every minute", "GET /status (mirror health, no transaction)", "GET /check?rc= (Reactive MCP health check)", "POST /fund"] }, 200, h);
     }

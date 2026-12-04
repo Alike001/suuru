@@ -465,6 +465,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
       <div className="space-y-8">
         <WatcherCard net={net} v={v} w={w} />
         <RulesCard net={net} v={v} actor={actor} onDone={load} />
+        <AlertsCard v={v} />
         <LeashCard net={net} v={v} actor={actor} onDone={load} />
         <OwnerCard net={net} v={v} actor={actor} onDone={load} />
       </div>
@@ -742,6 +743,27 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
         </div>
       )}
       {v.window.open && <p className="mt-3 text-[13px] text-reactive">A closed window is open since {new Date(v.window.closedAt * 1000).toLocaleString()}: the weekend report arrives after the reopen.</p>}
+    </Card>
+  );
+}
+
+function AlertsCard({ v }: { v: VaultState }) {
+  return (
+    <Card className="p-7">
+      <h3 className="font-medium">Set it and forget it, with a message when it matters</h3>
+      <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
+        Get a Telegram message when Suuru sells, rebalances, holds back a fake crash, freezes your trading bot, runs low on fuel, or sends the
+        weekend report. The bot is read-only: it can never move your money.
+      </p>
+      <a
+        href={`https://t.me/SuuruAlertBot?start=${v.address}`}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-4 inline-flex h-10 items-center rounded-[6px] border border-border bg-raised px-4 text-[14px] font-medium hover:bg-surface"
+      >
+        Get alerts on Telegram
+      </a>
+      <p className="mt-2 text-[12px] text-ink-3">Opens @SuuruAlertBot with this vault filled in: press Start.</p>
     </Card>
   );
 }

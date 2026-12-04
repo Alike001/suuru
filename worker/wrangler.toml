@@ -14,3 +14,8 @@ ALLOWED_ORIGINS = "https://suuru.iamalikex.tech,https://suuru-app.pages.dev,http
 
 [observability]
 enabled = true
+
+# @SuuruAlertBot subscriptions (one key). The bot is read-only; its token is the secret TELEGRAM_TOKEN.
+[[kv_namespaces]]
+binding = "SUURU_TG"
+id = "4d79fc05aa944a5d9775c5d1dcc7b4bf"
