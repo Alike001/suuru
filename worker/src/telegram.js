@@ -223,16 +223,20 @@ async function check(env, chat, mcpTool) {
 
 // ------------------------------------------------------------------------------------------ alerts (every minute)
 
-/** The block range covering [from, to) seconds, estimated from two blocks' timestamps, with a margin. */
-async function rangeFor(c, from, to) {
-  const latest = await c.getBlock();
-  const back = 2000n > latest.number ? latest.number : 2000n;
-  const older = await c.getBlock({ blockNumber: latest.number - back });
-  const secPerBlock = Math.max(0.05, Number(latest.timestamp - older.timestamp) / Number(back));
-  const at = (t) => latest.number - BigInt(Math.ceil((Number(latest.timestamp) - t) / secPerBlock));
-  const lo = at(from) - 5n;
-  const hi = at(to) + 5n;
-  return { fromBlock: lo < 0n ? 0n : lo, toBlock: hi > latest.number ? latest.number : hi };
+/** A block range that surely covers [from, to) seconds. Block times are not steady (Reactive makes blocks unevenly), so
+ *  estimate from recent blocks, then step further back until the first block is truly at or before `from`. */
+async function rangeFor(c, from, to, anchor) {
+  const top = anchor ? await c.getBlock({ blockNumber: anchor }) : await c.getBlock();
+  const near = await c.getBlock({ blockNumber: top.number > 50n ? top.number - 50n : 0n });
+  const rate = Math.max(0.05, Number(top.timestamp - near.timestamp) / Number(top.number - near.number || 1n));
+  let k = BigInt(Math.ceil((Number(top.timestamp) - from) / rate) + 5);
+  for (let n = 0; n < 8; n++) {
+    if (k >= top.number) { k = top.number; break; }
+    const b = await c.getBlock({ blockNumber: top.number - k });
+    if (Number(b.timestamp) <= from) break;
+    k *= 2n;
+  }
+  return { fromBlock: top.number - k, toBlock: top.number };
 }
 
 async function inWindow(c, logs, from, to) {
@@ -338,3 +342,4 @@ export async function alerts(env, scheduledMs) {
   }
   return { telegram: { vaults: Object.keys(s.vaults).length, sent } };
 }
+export const _test = { render, rangeFor, inWindow, describe, client, CHAINS, VAULT_EVENTS, WATCHER_EVENTS };
