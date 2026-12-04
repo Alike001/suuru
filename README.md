@@ -126,7 +126,7 @@ funds, so its delivery fuel lasts about a day; the dashboard shows that gauge ho
 
 ## Real problems we hit
 
-41 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
+42 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
