@@ -8,6 +8,7 @@ import { createWalletClient, http, fallback, encodeFunctionData, decodeFunctionR
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 import { alerts, onUpdate } from "./telegram.js";
+import { keeper } from "./keeper.js";
 
 // Robinhood's own RPC rate-limits Cloudflare's shared IPs (HTTP 429), so try public endpoints in order.
 const RH = ["https://robinhood-rpc.publicnode.com", "https://robinhood.drpc.org", "https://rpc.mainnet.chain.robinhood.com"];
@@ -175,6 +176,12 @@ const json = (body, status, headers) => new Response(JSON.stringify(body), { sta
 
 export default {
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      keeper(env, event.scheduledTime).then(
+        (r) => console.log(JSON.stringify(r)),
+        (e) => console.error("keeper failed: " + e.message),
+      ),
+    );
     ctx.waitUntil(
       alerts(env, event.scheduledTime).then(
         (r) => console.log(JSON.stringify(r)),
