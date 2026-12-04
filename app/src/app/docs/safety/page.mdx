@@ -18,3 +18,16 @@ There is no admin, no upgrade and no fee. Only your own watcher, through Reactiv
 - **A pool price can be pushed** for a moment. Suuru's defences: patience while closed, the 24/7 witness, the vault's own re-check,
   slippage limits and caps.
 - **Stock tokens are not shares.** Nothing here is advice.
+
+## The agent leash
+
+If you run a trading bot or an AI agent, you can let it trade your vault without giving it your money. Paste its wallet address under
+**Leash for your trading bot** and press **Allow**.
+
+- It can only swap between a stock and dollars, inside your caps, and it can **never withdraw**.
+- Your watcher on Reactive counts its trades. **More than 5 in an hour**, or **more than $50 lost in a day** to fees and price impact,
+  and the watcher **freezes the bot within seconds**. Only you can undo it.
+- You can **Pause** or **Withdraw everything** at any moment, bot or no bot.
+
+The steps to try it yourself are in the [README](https://github.com/Alike001/suuru#try-the-agent-leash).
+

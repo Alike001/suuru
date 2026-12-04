@@ -39,7 +39,9 @@ pools and every real-price update, keeps the **market clock** (open, after hours
 - **A squeeze seller.** While the market is closed and your token trades 20% above the real price, sell 25% into it; buy back at the reopen.
 - **Rebalancing** to your target mix, inside caps per action and per day. A stock sold by a stop-loss is **not bought back** until you
   re-arm it.
-- **A leash for your trading bot**: too many trades or too much lost, and Reactive freezes it within seconds.
+- **A leash for your trading bot** (optional): you can let a bot or an AI agent, a separate wallet, trade your vault inside your caps. It can
+  only swap between a stock and dollars and can never withdraw. Your watcher counts its trades: more than **5 in an hour**, or more than
+  **$50 lost in a day** to fees and price impact, and Reactive **freezes it within seconds**. [Try it](#try-the-agent-leash).
 - **A weekend report**: your result vs. simply holding, on-chain.
 - **Messages on Telegram** ([@SuuruAlertBot](https://t.me/SuuruAlertBot)): when Suuru sells, holds back a fake crash, freezes your bot or
   sends the weekend report. Read-only: it holds no key.
@@ -70,6 +72,34 @@ Testnet prices follow the real market, so a real stop-loss needs a real fall; th
 for gas, and about 0.0005 ETH more: that deposit is your vault's **delivery fuel** (it pays each call from Reactive to your vault, about ten
 days' worth; the dashboard shows what is left and has an *Add* button). You never need REACT: Suuru's sponsor pot pays your watcher. Choose
 **Mainnet**, connect, pick your basket and press Start. **Not audited: small amounts only.**
+
+### Try the agent leash
+
+This is for anyone who wants to watch Reactive freeze a misbehaving bot. It takes about 10 minutes on the **demo** (its pause between
+trades is 1 minute; on testnet it is 10 minutes unless you edit your rules). You need [Foundry](https://getfoundry.sh) for `cast`.
+
+1. Open the app, choose **Demo** (or Testnet), and start. Copy your **vault address** from the dashboard.
+2. Make a throwaway bot wallet and give it a little test ETH for gas:
+   ```sh
+   cast wallet new                                   # prints an address and a private key: testnet only, never use it for real money
+   # send it 0.001 Base Sepolia ETH from any wallet (your demo wallet works too)
+   ```
+3. On the dashboard, **Leash for your trading bot**: paste the bot's address and press **Allow**.
+4. Make the bot trade. `255` means dollars and `0` means the first stock in your vault; this buys $10 of it:
+   ```sh
+   VAULT=0xYourVault; BOT_KEY=0xYourBotKey
+   cast send $VAULT "agentTrade(uint8,uint8,uint256,uint256)" 255 0 10000000 0 --rpc-url https://sepolia.base.org --private-key $BOT_KEY
+   ```
+   Repeat it, one minute apart (the demo's pause between actions). Trades 1 to 5 succeed.
+5. The **6th** trade in the hour breaks the limit. Within seconds your watcher on Reactive freezes the bot (Telegram says *"Your trading
+   bot was frozen"* if you added the alert). Check it, then try a 7th trade, which is refused with `frozen`:
+   ```sh
+   cast call $VAULT "agentFrozen()(bool)" --rpc-url https://sepolia.base.org     # true
+   ```
+6. Only you can undo it: **Allow** the bot again, or set a new one. You can **Pause** or **Withdraw everything** at any time, bot or no bot.
+
+We ran exactly this live: see [docs/evidence/live-proofs-2026-12-03.md](docs/evidence/live-proofs-2026-12-03.md) for the transactions
+(the 6th trade, the freeze about 6 seconds later, the refused 7th).
 
 ## How it works
 
