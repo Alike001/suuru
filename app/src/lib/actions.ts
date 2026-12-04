@@ -115,6 +115,9 @@ export const deposit = (net: Network, w: WalletClient, token: Address, vault: Ad
 export const setAgent = (net: Network, w: WalletClient, vault: Address, agent: Address) =>
   send(net, w, { address: vault, abi: vaultAbi, functionName: "setAgent", args: [agent] } as never);
 
+export const rearm = (net: Network, w: WalletClient, vault: Address, i: number) =>
+  send(net, w, { address: vault, abi: vaultAbi, functionName: "rearm", args: [BigInt(i)] } as never);
+
 export const setPaused = (net: Network, w: WalletClient, vault: Address, on: boolean) =>
   send(net, w, { address: vault, abi: vaultAbi, functionName: "setPaused", args: [on] } as never);
 

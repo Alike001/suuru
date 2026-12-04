@@ -18,3 +18,11 @@ refused if the market is open or the gap is gone.
 
 When the market closes, the vault remembers what it held. On the first timer tick 10 minutes after the reopen, it reports its value
 now vs. if it had simply held, both at today's prices, and how many actions it took while the market was closed.
+
+## After a stop-loss
+
+The money stays **in your vault as cash**. It is never sent to your wallet unless you press *Withdraw everything*.
+
+A sold stock is **not bought back by the rebalance** (that would undo your stop-loss 17 minutes later). The dashboard shows
+*"NVDA was sold by your stop-loss"* with a **Re-arm** button: press it when you want Suuru to hold that stock again. A squeeze sale is
+different on purpose: its cash is bought back by itself when the market reopens.

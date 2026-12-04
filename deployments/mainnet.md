@@ -1,3 +1,23 @@
+# Suuru on MAINNET v3 (Reactive Network 1597 + Robinhood Chain 4663), 4 Dec 2026
+
+v3 adds: a stock sold by a stop-loss is not bought back by the rebalance (owner re-arms it); sponsor birth fuel 20 REACT, top-up 10.
+
+| Contract | Network | Address |
+|---|---|---|
+| SuuruLauncher (sponsor pot 280 REACT) | Reactive mainnet | [0xe4a5083f62585A213eDB3f40EACC4853B2a8feaA](https://reactscan.net/address/0xe4a5083f62585A213eDB3f40EACC4853B2a8feaA) |
+| SuuruWatcher implementation | Reactive mainnet | 0xC3ae5371E4803E44822Fe5e1f087F38a1aD28A51 |
+| SuuruFactory | Robinhood Chain | [0x3506c7E65C475e9ee56A8D8cEAC434220c919C4B](https://robinhoodchain.blockscout.com/address/0x3506c7E65C475e9ee56A8D8cEAC434220c919C4B) |
+
+Deploys: launcher [0xc5325df3…](https://reactscan.net/tx/0xc5325df3b6ba2a973dfa2db2d46a32b1b569df9623d41970e66326a88e3c8aa2) · factory [0x7aff9971…](https://robinhoodchain.blockscout.com/tx/0x7aff99713f092c2773d30a85a69dbc0536bc59cce04cf68004cc880279f5230c)
+
+## v3 proof
+- start (AAPL, TSLA, SPY) on Robinhood Chain: [0xa1230860…](https://robinhoodchain.blockscout.com/tx/0xa1230860e81c528310c5fc1382ebb93836743cb08c30d862dbac56b0f019c877), vault 0x53F84132E34DAE543228be0D1754f28Ef51719AE
+- watcher born on Reactive mainnet ~4 s later: [0x5dB068fD8eE561665dc67527F0d00169b3e43620](https://reactscan.net/address/0x5dB068fD8eE561665dc67527F0d00169b3e43620), 20 REACT of sponsored fuel
+- first callback on Robinhood ~6 s after the start: [0x419ad390…](https://robinhoodchain.blockscout.com/tx/0x419ad390288ecc1de28ca563b6f51a40a7e0d72e501b08dd767239134acc8369)
+- funding for v3: vendor ETH on Base, Relay to Robinhood and to REACT on Base, REACT through the official bridge ([0xa2f11c60…](https://basescan.org/tx/0xa2f11c60b43cd0f672bfbf4ce2d8cfdc8892c094df3baaaed568e39563122ba5))
+
+---
+
 # Suuru on MAINNET v2 (Reactive Network 1597 + Robinhood Chain 4663), 3 Dec 2026
 
 v2 adds the code-review fix (while the market is open a stop-loss needs the real price to agree; buy-backs retried).

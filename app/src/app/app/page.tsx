@@ -12,7 +12,7 @@ import { FuelGauge, TrailCard, TruthMeter } from "@/components/signature";
 import { NAMES, SYMBOLS, type Network } from "@/config/networks";
 import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, vaultOf, findVault, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
 import {
-  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, startVault, watchToken, withdrawAll, friendly,
+  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, rearm, startVault, watchToken, withdrawAll, friendly,
   DEFAULT_RULES,
 } from "@/lib/actions";
 import { tokenAbi } from "@/abi";
@@ -395,6 +395,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
   const [sandbox, setSandbox] = useState<Address | null>(null);
   const seen = useRef<Set<number>>(new Set());
   const [fresh, setFresh] = useState<Set<number>>(new Set());
+  const [rearming, setRearming] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const st = await readVault(net, vaultAddr);
@@ -412,6 +413,19 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
       })
       .catch(() => setTrail((x) => x ?? []));
   }, [net, vaultAddr]);
+  const doRearm = async (h: { symbol: string }) => {
+    if (!v || !actor.wallet) return;
+    const idx = v.holdings.findIndex((x) => x.symbol === h.symbol);
+    setRearming(h.symbol);
+    try {
+      await rearm(net, actor.wallet, vaultAddr, idx);
+      await load();
+    } catch {
+      /* the wallet message is shown by the wallet itself */
+    } finally {
+      setRearming(null);
+    }
+  };
 
   useEffect(() => {
     load();
@@ -436,6 +450,16 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
           <div className="mt-4 divide-y divide-hairline">
             {v.holdings.map((h) => (
               <div key={h.token}>
+                {h.stopped && (
+                  <div className="mt-3 flex flex-col gap-2 rounded-[8px] border border-border bg-raised p-3 text-[13px] sm:flex-row sm:items-center sm:justify-between">
+                    <span className="text-ink-2">
+                      <b className="text-ink">{h.symbol} was sold by your stop-loss</b> and stays in cash. Suuru will not buy it back until you re-arm it.
+                    </span>
+                    <Button variant="quiet" className="shrink-0" busy={rearming === h.symbol} disabled={!actor.wallet} onClick={() => doRearm(h)}>
+                      Re-arm {h.symbol}
+                    </Button>
+                  </div>
+                )}
                 <TruthMeter symbol={h.symbol} name={`${(Number(h.balance) / 10 ** h.dec).toFixed(4)} held · ${usd(h.value)} · target ${h.target / 100}%`} traded={Number(h.pool8) / 1e8} real={Number(h.real8) / 1e8} realAt={Number(h.realAt)} alt={h.alt8 ? Number(h.alt8) / 1e8 : undefined} closed={closed} />
               </div>
             ))}
@@ -544,10 +568,10 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
       const f = closed ? 0.82 : 0.9;
       await setSandboxReal(net, actor.wallet!, kit, nv, at(real(nv), f));
       await moveSandbox(net, actor.wallet!, kit, nv, at(real(nv), f));
-    }, closed ? "Real crash while the market is closed: Suuru waits to see if it lasts (5 minutes in the demo), then acts." : "Real crash: both prices fell. Watch the trail: Suuru should sell in about 1–3 s.");
+    }, closed ? "Real crash while the market is closed: Suuru waits to see if it lasts (5 minutes in the demo), then acts." : "Real crash: both prices fell. Watch the trail: Suuru should sell in about 1–3 s. The stock then stays sold: use Re-arm under its meter to try again.");
   const fakeCrash = () =>
     run("fake", () => moveSandbox(net, actor.wallet!, kit, nv, at(real(nv), closed ? 0.82 : 0.9)),
-      closed ? "One pool dumped while closed: Suuru waits; if it bounces back within 5 minutes, nothing is sold." : "One pool dumped, the real price held: Suuru should refuse to sell. Watch the trail for 'withheld'.");
+      closed ? "One pool dumped while closed: Suuru waits; if it bounces back within 5 minutes, nothing is sold." : "One pool dumped, the real price held: Suuru should refuse to sell. Watch the trail for “held back”, then press Undo to put the pool back.");
   const squeeze = () => run("squeeze", () => moveSandbox(net, actor.wallet!, kit, gm, at(real(gm), 1.6)), closed ? "Squeeze while closed: Suuru sells 25% into it." : "A squeeze is only sold into while the market is closed: right now Suuru ignores it.");
   const reset = () =>
     run("reset", async () => {
@@ -564,7 +588,7 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
         <Button variant="quiet" busy={busy === "real"} onClick={realCrash}>Real crash: NVDA market −{closed ? 18 : 10}%</Button>
         <Button variant="quiet" busy={busy === "fake"} onClick={fakeCrash}>Fake crash: one NVDA pool dumped</Button>
         <Button variant="quiet" busy={busy === "squeeze"} onClick={squeeze}>Squeeze GME +60%</Button>
-        <Button variant="ghost" busy={busy === "reset"} onClick={reset}>NVDA pool back to the real price</Button>
+        <Button variant="quiet" busy={busy === "reset"} onClick={reset}>Undo: put the NVDA pool back at the real price</Button>
       </div>
       <p className="mt-3 text-[13px] leading-relaxed text-ink-3">
         A <b className="text-ink-2">real crash</b> moves both the real price and the token. A <b className="text-ink-2">fake crash</b> dumps only the
@@ -577,8 +601,36 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
   );
 }
 
+/** How long the fuel lasts at the rate it has really been burning while this page was open (null until measured). */
+function useFuelHours(fuel: number, on: boolean): number | null {
+  const first = useRef<{ t: number; r: number } | null>(null);
+  const [hours, setHours] = useState<number | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    const now = Date.now();
+    const f = first.current;
+    if (!f || fuel > f.r) {
+      first.current = { t: now, r: fuel }; // first reading, or a top-up: start measuring again
+      setHours(null);
+      return;
+    }
+    const secs = (now - f.t) / 1000;
+    const burned = f.r - fuel;
+    if (secs >= 90 && burned > 0) setHours(fuel / (burned / secs) / 3600);
+  }, [fuel, on]);
+  return hours;
+}
+
+function fmtHours(h: number): string {
+  if (h >= 48) return `about ${Math.round(h / 24)} days`;
+  if (h >= 2) return `about ${Math.round(h)} hours`;
+  return `about ${Math.max(1, Math.round(h * 60))} minutes`;
+}
+
 function WatcherCard({ net, v, w }: { net: Network; v: VaultState; w: WatcherState | null }) {
   const fuel = w ? Number(formatEther(w.reserves)) : 0;
+  const hoursLeft = useFuelHours(fuel, !!w?.exists);
+  const main = net.key === "mainnet";
   const late = v.lastAlive && Date.now() / 1000 - v.lastAlive > 45 * 60;
   return (
     <Card className="p-5 sm:p-7">
@@ -600,7 +652,10 @@ function WatcherCard({ net, v, w }: { net: Network; v: VaultState; w: WatcherSta
         <dt className="text-ink-3">Fuel (sponsored)</dt>
         <dd className="num text-right">{fuel.toFixed(3)} {net.reactive.nativeCurrency.symbol}</dd>
       </dl>
-      <div className="mt-2"><FuelGauge reserves={fuel} /></div>
+      <div className="mt-2"><FuelGauge reserves={fuel} low={main ? 4 : 1} max={main ? 20 : 3} /></div>
+      {hoursLeft !== null && (
+        <p className="mt-2 text-[12px] text-ink-3">At the rate it is burning now, this fuel lasts {fmtHours(hoursLeft)}. A busy stock pool burns faster than a quiet one.</p>
+      )}
       {w?.exists && fuel < 0.05 && (
         <p className="mt-3 rounded-[8px] border border-loss/40 p-3 text-[13px] text-loss">
           Out of fuel: your watcher cannot react until it is refilled. Suuru&apos;s sponsor tops watchers up; if this stays, tell us on the status page.

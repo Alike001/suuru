@@ -97,6 +97,30 @@ contract DemoTest is Test {
         _react(address(w), logs, kit.poolOf(0));
         _deliverAll(w, vault);
         assertEq(IERC20(nvda).balanceOf(address(vault)), 0, "stop-loss sold the NVDA");
+        assertTrue(vault.stopped(0), "the vault remembers the stop");
+
+        // Found by the user: the next rebalance used to buy the stock straight back. It must not.
+        vm.warp(block.timestamp + 20 minutes);
+        vm.prank(PROXY);
+        vault.tick(address(w));
+        assertEq(IERC20(nvda).balanceOf(address(vault)), 0, "a stopped stock is not bought back by a rebalance");
+
+        // Until the owner re-arms it: then it is rebalanced to its target like the others.
+        vm.prank(judge);
+        vault.rearm(0);
+        assertFalse(vault.stopped(0));
+        vm.warp(block.timestamp + 20 minutes);
+        vm.prank(PROXY);
+        vault.tick(address(w));
+        assertGt(IERC20(nvda).balanceOf(address(vault)), 0, "after re-arming, the rebalance buys it again");
+    }
+
+    function test_onlyTheOwnerCanRearm() public {
+        address judge = makeAddr("judge");
+        (SuuruVault vault,,) = _demo(judge);
+        vm.prank(makeAddr("eve"));
+        vm.expectRevert(bytes("owner"));
+        vault.rearm(0);
     }
 
     function test_aFakeCrashInOnePoolIsRefused() public {

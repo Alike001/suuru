@@ -44,6 +44,8 @@ export type Holding = {
   alt8: bigint;
   value: bigint; // USD token units
   balance: bigint;
+  /** Sold by a stop-loss: Suuru does not buy it back until the owner re-arms it. (false on vaults of earlier versions) */
+  stopped: boolean;
 };
 
 export type VaultState = {
@@ -103,10 +105,11 @@ export async function readVault(net: Network, address: Address): Promise<VaultSt
   ]);
   const holdings: Holding[] = await Promise.all(
     hs.map(async (h, i) => {
-      const [p, symbol, balance] = await Promise.all([
+      const [p, symbol, balance, stopped] = await Promise.all([
         c.readContract({ ...base, functionName: "prices", args: [BigInt(i)] }),
         c.readContract({ address: h.token, abi: tokenAbi, functionName: "symbol" }).catch(() => "?"),
         c.readContract({ address: h.token, abi: tokenAbi, functionName: "balanceOf", args: [address] }),
+        c.readContract({ ...base, functionName: "stopped", args: [BigInt(i)] }).catch(() => false),
       ]);
       return {
         ...h,
@@ -120,6 +123,7 @@ export async function readVault(net: Network, address: Address): Promise<VaultSt
         alt8: p[3],
         value: values[i],
         balance,
+        stopped,
       };
     }),
   );

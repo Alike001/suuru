@@ -1,3 +1,17 @@
+# Suuru on testnet v6 (Reactive Lasna + Base Sepolia), 4 Dec 2026
+
+v6 adds: a stock sold by a stop-loss is not bought back by the rebalance; sponsor birth fuel 2 lREACT, top-up 2; pot 48 lREACT.
+
+| Contract | Network | Address |
+|---|---|---|
+| SuuruLauncher | Lasna | [0x7Df108f27de035d0e7890501C631E0011eA01C6B](https://lasna.reactscan.net/address/0x7Df108f27de035d0e7890501C631E0011eA01C6B) |
+| SuuruFactory | Base Sepolia | [0x579576f822c78AEb7Fbb7677027F39a5F4128c80](https://sepolia.basescan.org/address/0x579576f822c78AEb7Fbb7677027F39a5F4128c80) |
+| DemoStage | Base Sepolia | [0x9d49c2A150AD74E48443C17ECe4047a0Af79bf3D](https://sepolia.basescan.org/address/0x9d49c2A150AD74E48443C17ECe4047a0Af79bf3D) |
+
+Live check from a browser, 4 Dec: real crash → sold in ~1.4 s → *"NVDA was sold by your stop-loss"* → Re-arm.
+
+---
+
 # Suuru on testnet v5 (Reactive Lasna + Base Sepolia), 3 Dec 2026
 
 v5 adds the code-review fix (an open-market stop needs the real price to agree) and the fix found live (a withheld stop keeps its

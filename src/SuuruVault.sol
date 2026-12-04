@@ -65,6 +65,8 @@ contract SuuruVault {
     Window public window;
     mapping(uint256 => uint256) public heldAtClose;
     mapping(uint256 => uint256) public squeezeCash; // dollars a squeeze sale raised, per holding, to buy back
+    /// @notice A holding Suuru sold on a stop-loss. Rebalancing never buys it back; only the owner re-arms it.
+    mapping(uint256 => bool) public stopped;
 
     event Started(address indexed owner, address indexed watcher);
     event Acted(
@@ -77,6 +79,7 @@ contract SuuruVault {
         uint8 market
     );
     event Skipped(uint8 indexed signal, uint8 indexed i, string why);
+    event Rearmed(uint8 indexed i);
     event Rebalanced(uint8 indexed from, uint8 indexed to, uint256 amountIn, uint256 amountOut);
     event Alive(uint256 at, uint8 market);
     event Snapshot(uint8 indexed i, uint256 pool8, uint256 real8, uint256 realAt, uint256 alt8);
@@ -190,7 +193,8 @@ contract SuuruVault {
             if (m != MarketClock.State.CLOSED && p * BPS < real * (BPS - r.stopOpenBps / 2)) {
                 return _skip(signal, i, "pool far below the real price");
             }
-            _sellStock(signal, i, IERC20(x.token).balanceOf(address(this)), p, real, m, false);
+            // After a stop-loss the stock stays sold: rebalancing must not buy it straight back (found by the user).
+            if (_sellStock(signal, i, IERC20(x.token).balanceOf(address(this)), p, real, m, false)) stopped[i] = true;
         } else if (signal == uint8(SuuruRules.Signal.SQUEEZE)) {
             if (m != MarketClock.State.CLOSED) return _skip(signal, i, "market open");
             if (p * BPS < real * (BPS + r.squeezeBps)) return _skip(signal, i, "no squeeze");
@@ -244,6 +248,13 @@ contract SuuruVault {
             emit Acted(uint8(SuuruRules.Signal.BUYBACK), uint8(i), got, out, p, real, uint8(market()));
             return true;
         }
+    }
+
+    /// @notice Let Suuru buy a stopped holding again (it is then rebalanced to its target like the others).
+    function rearm(uint256 i) external onlyOwner {
+        require(i < _holdings.length, "holding");
+        stopped[i] = false;
+        emit Rearmed(uint8(i));
     }
 
     /// @notice The weekend report can also be asked for by the owner once the market is open again.
@@ -379,17 +390,24 @@ contract SuuruVault {
 
     function _sellStock(uint8 signal, uint8 i, uint256 amt, uint256 p, uint256 real, MarketClock.State m, bool keep)
         internal
+        returns (bool sold)
     {
         Holding storage x = _holdings[i];
-        if (amt == 0) return _skip(signal, i, "empty");
+        if (amt == 0) return _skipped(signal, i, "empty");
         uint256 value = _toUsd(amt, p, x.dec);
         uint256 ok = _allow(value);
-        if (ok == 0) return _skip(signal, i, "caps");
+        if (ok == 0) return _skipped(signal, i, "caps");
         if (ok < value) amt = amt * ok / value;
         uint256 out = _swap(x.token, chain.usd, x.fee, amt, ok * (BPS - _rules.slippageBps) / BPS);
         if (keep) squeezeCash[i] += out;
         if (m == MarketClock.State.CLOSED) window.actions++;
         emit Acted(signal, i, amt, out, p, real, uint8(m));
+        return true;
+    }
+
+    function _skipped(uint8 signal, uint8 i, string memory why) internal returns (bool) {
+        _skip(signal, i, why);
+        return false;
     }
 
     /// @dev One sell (the most overweight stock) and one buy (the most underweight) per tick, inside the caps.
@@ -408,7 +426,7 @@ contract SuuruVault {
         (uint256 buyI, int256 least) = (CASH, 0);
         for (uint256 i; i < n; i++) {
             if (mv[i] < most) (sellI, most) = (i, mv[i]);
-            if (mv[i] > least) (buyI, least) = (i, mv[i]);
+            if (mv[i] > least && !stopped[i]) (buyI, least) = (i, mv[i]);
         }
         uint16 slip = _rules.slippageBps;
         if (sellI != CASH) {

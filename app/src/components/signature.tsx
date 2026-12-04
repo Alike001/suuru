@@ -116,8 +116,8 @@ export function TrailCard({ t, net, fresh }: { t: Trail; net: Network; fresh?: b
   );
 }
 
-export function FuelGauge({ reserves, low = 1 }: { reserves: number; low?: number }) {
-  const pct = Math.max(0, Math.min(100, (reserves / 3) * 100));
+export function FuelGauge({ reserves, low = 1, max = 3 }: { reserves: number; low?: number; max?: number }) {
+  const pct = Math.max(0, Math.min(100, (reserves / max) * 100));
   const tone = reserves < low ? "var(--loss)" : reserves < low * 1.5 ? "var(--gap)" : "var(--truth)";
   return (
     <div>

@@ -37,7 +37,8 @@ pools and every real-price update, keeps the **market clock** (open, after hours
   pool dumped or manipulated on its own is refused. While it is closed: only on a 15% fall that lasts 30 minutes, and only if Chainlink's
   24/7 price agrees it is not one thin pool alone.
 - **A squeeze seller.** While the market is closed and your token trades 20% above the real price, sell 25% into it; buy back at the reopen.
-- **Rebalancing** to your target mix, inside caps per action and per day.
+- **Rebalancing** to your target mix, inside caps per action and per day. A stock sold by a stop-loss is **not bought back** until you
+  re-arm it.
 - **A leash for your trading bot**: too many trades or too much lost, and Reactive freezes it within seconds.
 - **A weekend report**: your result vs. simply holding, on-chain.
 - **Messages on Telegram** ([@SuuruAlertBot](https://t.me/SuuruAlertBot)): when Suuru sells, holds back a fake crash, freezes your bot or
@@ -88,29 +89,28 @@ last real price) lives on-chain, and only the owner's own watcher can call the o
 | **Execution**: reactive transactions and callbacks on-chain | Mainnet: watcher born on Reactive mainnet in ~4 s, first callback on Robinhood Chain ~5 s after the start; live proofs of the bot leash and self-healing ([docs/evidence](docs/evidence/live-proofs-2026-12-03.md)) ([deployments/mainnet.md](deployments/mainnet.md)). Testnet: live stop-loss in 0.6 s; demo crash → sold in 1.6 s; no-wallet path ([deployments/testnet.md](deployments/testnet.md)) |
 | **Integration**: the reactive contract does real work | The watcher holds the market clock, patience timers, the 24/7 witness and the agent leash; it self-heals failed deliveries and asks for fuel. Without it you need a server and a trading key |
 | **Usefulness**: a problem real users have | 59% of stock-token volume trades while the market is closed; the measured weekend; the replay of a real stop-loss mistake |
-| **Craft**: code, demo, docs | 63 Foundry tests (forks of Base Sepolia and Robinhood mainnet, a full reactive loop with a mocked system contract); the market clock checked against an independent model on 5,496 timestamps; a live app with a no-wallet demo; [docs](https://suuru.iamalikex.tech/docs/) |
+| **Craft**: code, demo, docs | 64 Foundry tests (forks of Base Sepolia and Robinhood mainnet, a full reactive loop with a mocked system contract); the market clock checked against an independent model on 5,496 timestamps; a live app with a no-wallet demo; [docs](https://suuru.iamalikex.tech/docs/) |
 | **Track: a tool you would keep running, a clear personal purpose** | It looks after your own portfolio every night and weekend, all year |
 
 ## Proof on mainnet
 
-v2 (current, with the code-review fix):
+v3 (current, with every fix from the code review and from users' testing):
 
 | | Network | Address / tx |
 |---|---|---|
-| SuuruLauncher | Reactive mainnet | [`0x228C325A…72C3`](https://reactscan.net/address/0x228C325A67075B58C694A2a1549f842b1Af572C3) |
-| SuuruFactory | Robinhood Chain | [`0xCE7427CD…84BD`](https://robinhoodchain.blockscout.com/address/0xCE7427CD499c0755aD2697A10C03742658d784BD) |
-| First vault start | Robinhood Chain | [`0x070d8ada…`](https://robinhoodchain.blockscout.com/tx/0x070d8ada136873ab4ce746e159895e6d977ec2aa48e8b144e8703ae50fdae253) |
-| Its watcher, born ~4 s later | Reactive mainnet | see [deployments/mainnet.md](deployments/mainnet.md) |
-| Its first callback, ~5 s after the start | Robinhood Chain | [`0xa81b4e70…`](https://robinhoodchain.blockscout.com/tx/0xa81b4e70399146a2722c78db63c3b882f3912934424fc5759152d7c5271da078) |
+| SuuruLauncher (sponsor pot: 280 REACT) | Reactive mainnet | [`0xe4a5083f…8aeaA`](https://reactscan.net/address/0xe4a5083f62585A213eDB3f40EACC4853B2a8feaA) |
+| SuuruFactory | Robinhood Chain | [`0x3506c7E6…9C4B`](https://robinhoodchain.blockscout.com/address/0x3506c7E65C475e9ee56A8D8cEAC434220c919C4B) |
+| A vault on AAPL, TSLA and SPY: its start | Robinhood Chain | [`0xa1230860…c877`](https://robinhoodchain.blockscout.com/tx/0xa1230860e81c528310c5fc1382ebb93836743cb08c30d862dbac56b0f019c877) |
+| Its watcher, born ~4 s later | Reactive mainnet | [`0x5dB068fD…3620`](https://reactscan.net/address/0x5dB068fD8eE561665dc67527F0d00169b3e43620) |
+| Its first callback, ~6 s after the start | Robinhood Chain | [`0x419ad390…8369`](https://robinhoodchain.blockscout.com/tx/0x419ad390288ecc1de28ca563b6f51a40a7e0d72e501b08dd767239134acc8369) |
 
-v1 (the same morning) was the first proof that Reactive callbacks reach Robinhood Chain at all: a watcher born in ~4 s and its first
-callback in ~8 s ([`0x953e4bc7…`](https://robinhoodchain.blockscout.com/tx/0x953e4bc720ef199136fe7073ec7e2ea90f353ec1d349411d39ccba21098f82ea)).
-
-Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Chain mainnet ([`test/VaultRobinhood.t.sol`](test/VaultRobinhood.t.sol)).
+Earlier mainnet versions (v1, v2) are in [deployments](deployments). Swaps against real NVDA, TSLA and SPY pools are proven on a fork of
+Robinhood Chain mainnet ([`test/VaultRobinhood.t.sol`](test/VaultRobinhood.t.sol)). The agent leash and self-healing are proven live on
+testnet ([docs/evidence](docs/evidence/live-proofs-2026-12-03.md)).
 
 ## Real problems we hit
 
-35 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
+37 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
@@ -129,19 +129,34 @@ Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Ch
 - Demo sandbox prices are yours to move: the demo shows behaviour, not markets.
 - Stock tokens are not shares. Nothing here is advice. Suuru is not affiliated with Robinhood.
 
-## Who pays for the watching
+## Who pays for the watching (and what it really costs)
 
-Every reaction on Reactive Network costs REACT, and Reactive does not pay it for anyone. Suuru does: the launcher keeps a **sponsor
-pot** and gives each new watcher its first fuel (2 lREACT on testnet) and a daily top-up, so users never touch REACT. Each vault pays its
-own deliveries on its chain from a little ETH put in at the start.
+Every reaction on Reactive Network costs REACT, and Reactive does not pay it for anyone. **Today Suuru pays**: the launcher keeps a
+**sponsor pot** and gives each new watcher its first fuel and a top-up, so users never touch REACT. Each vault pays its own deliveries
+on its chain from a little ETH put in at the start. If Suuru stops paying, a watcher stops reacting (the vault and your money stay
+safe, and you can always withdraw), so the sponsor pot is part of running the product.
 
-A watcher in debt cannot react, so it cannot ask for fuel (we found 26 of 28 testnet watchers in debt, see problem #35). So a small
-**fuel keeper** in the worker checks every watcher every 10 minutes and deposits into Reactive's system contract for any in debt or low.
-It can only add fuel; it touches no vault.
+**Measured on mainnet, 4 Dec 2026** (a watcher reacts to every swap in its stocks' pools; one reaction costs about 0.005–0.015 REACT,
+REACT at $0.0017):
 
-Measured cost: about 0.008 REACT per reaction. A demo watcher (heartbeat every ~17 minutes) uses under 1 lREACT a day. On mainnet a
-watcher hears every trade in its pools, thousands a day on NVDA: roughly 50–100 REACT a day, about $0.10–0.20 at today's price. After
-the hackathon Suuru would cover the pot with a small fee per action. The pots are on the [status page](https://suuru.iamalikex.tech/status/).
+| Stock pool | Swaps in 35 min (pre-market) | About, per day |
+|---|---|---|
+| NVDA | 459 (bots trade it all day) | **~100 REACT, $0.18** |
+| AAPL | 22 | ~5–15 REACT, under $0.03 |
+| SPY | 12 | ~5 REACT |
+| TSLA, GME | 2, 1 | ~1 REACT |
+
+So a vault with NVDA costs about **$5 a month** to watch; a vault of quieter stocks costs cents. The mainnet pot (280 REACT) therefore
+covers a few days of NVDA watching, or weeks of the others. The dashboard shows how long a watcher's fuel lasts at its real burn rate.
+
+How it is kept alive: a watcher in debt cannot react, so it cannot ask for fuel (we found 26 of 28 testnet watchers in debt, problem
+#35). A small **fuel keeper** in the worker checks every watcher of the current launcher every 10 minutes and tops up any in debt or
+low; it only adds fuel, touches no vault, is capped per day, and stops feeding a watcher after 10 days. Pots and watchers are on the
+[status page](https://suuru.iamalikex.tech/status/).
+
+After the hackathon Suuru would charge for this (a small fee per action, or a monthly fee per vault), or let owners fund their own
+watcher with REACT, which costs them about $5 a month at the busiest. Reducing the cost per reaction, or watching a pool's price on a
+timer instead of on every swap, are on the roadmap.
 
 ## Next
 
@@ -154,7 +169,7 @@ the hackathon Suuru would cover the pot with a small fee per action. The pots ar
 | Path | What |
 |---|---|
 | [`src/`](src) | Vault, factory, rules, market clock, pool price; [`src/reactive/`](src/reactive) watcher and launcher; [`src/testnet/`](src/testnet) test kit, demo stage, ops helper |
-| [`test/`](test) | 63 tests, including forks of Base Sepolia and Robinhood Chain mainnet |
+| [`test/`](test) | 64 tests, including forks of Base Sepolia and Robinhood Chain mainnet |
 | [`script/`](script) | Deployments; [`script/config/RobinhoodMainnet.sol`](script/config/RobinhoodMainnet.sol) is the mainnet catalog with its sources |
 | [`app/`](app) | Next.js app (static), docs in MDX, [`app/DESIGN.md`](app/DESIGN.md) |
 | [`worker/`](worker) | Cloudflare worker: testnet price mirror, demo gas, Reactive MCP check, the Telegram bot, the fuel keeper |
