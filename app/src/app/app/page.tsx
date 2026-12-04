@@ -360,12 +360,14 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
             <Button variant="quiet" busy={busy === "claim"} onClick={() => go("claim", async () => { await claimKit(net, actor.wallet!); setHint("Your test kit is in your wallet: $1,000 of tUSD and $100 of each stock."); })}>
               2 · Get a test kit ($1,000 + $100 of each stock)
             </Button>
+            <Button variant="ghost" busy={busy === "watch"} onClick={addToWallet}>
+              Show the tokens by name in my wallet
+            </Button>
           </div>
           <p className="text-[13px] text-ink-3">
-            Already have Base Sepolia ETH? Skip step 1. Both are free play money, once per wallet per day.{" "}
-            <button className="underline decoration-dotted underline-offset-2 hover:text-ink" onClick={addToWallet} disabled={busy === "watch"}>
-              Show these tokens by name in my wallet
-            </button>
+            Already have Base Sepolia ETH? Skip step 1. Both are free play money, once per wallet per day. Test tokens are new to your wallet, so
+            it would call them &ldquo;Unknown&rdquo; when you move them: press <b className="text-ink-2">Show the tokens by name</b> once (your wallet asks
+            you to add six tokens) and it will say NVDA, TSLA and so on instead.
           </p>
           {hint && <p className="land text-[14px] text-truth">{hint}</p>}
         </div>

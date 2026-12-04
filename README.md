@@ -126,7 +126,7 @@ funds, so its delivery fuel lasts about a day; the dashboard shows that gauge ho
 
 ## Real problems we hit
 
-39 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
+40 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
@@ -180,6 +180,15 @@ low; it only adds fuel, touches no vault, is capped per day, and stops feeding a
 After the hackathon Suuru would charge for this (a small fee per action, or a monthly fee per vault), or let owners fund their own
 watcher with REACT, which costs them about $5 a month at the busiest. Reducing the cost per reaction, or watching a pool's price on a
 timer instead of on every swap, are on the roadmap.
+
+## Lessons from running it for real
+
+- **The v3 sponsor pot (260 REACT) cannot be withdrawn.** Our launcher can only pay a watcher's fuel (`depositTo(watcher)`), and Reactive's
+  system contract has no way to take reserves back out (we listed its functions). We should have given the launcher an owner-only
+  withdraw; v4's launcher has the same gap, so its pot is kept small. The v3 pot is not lost: it still fuels any vault started on the v3
+  factory, which stays live ([deployments/mainnet-v3.md](deployments/mainnet-v3.md)), but the app now starts new vaults on v4.
+- Public RPCs hide problems: a faucet that worked for us ran dry for a visitor, a gas spike made the demo cost 100x, an idle heartbeat
+  drained a vault. All are in [docs/PROBLEMS.md](docs/PROBLEMS.md) with their fixes.
 
 ## Next
 
