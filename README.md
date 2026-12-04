@@ -126,7 +126,7 @@ funds, so its delivery fuel lasts about a day; the dashboard shows that gauge ho
 
 ## Real problems we hit
 
-40 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
+41 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
@@ -159,7 +159,7 @@ tick (that costs sponsored REACT) but calls the vault only every 12th tick (abou
 swaps and price updates, not by the timer, so protection is unchanged. A vault now costs about $0.07 a day to keep alive, and the
 dashboard shows the delivery fuel left, in days, with an *Add* button. (Testnet keeps the 15-minute heartbeat: Base Sepolia gas is free.)
 
-**Measured on mainnet, 4 Dec 2026** (a watcher reacts to every swap in its stocks' pools; one reaction costs about 0.005–0.015 REACT,
+**Measured on mainnet, 4 Dec 2026 (before the US market opened; during market hours the busy pools are about 3–5× busier, so treat these as the low end)** (a watcher reacts to every swap in its stocks' pools; one reaction costs about 0.005–0.015 REACT,
 REACT at $0.0017):
 
 | Stock pool | Swaps in 35 min (pre-market) | About, per day |

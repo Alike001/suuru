@@ -49,6 +49,8 @@ const WATCHER_EVENTS = parseAbi([
 ]);
 const SIGNAL = ["", "Stop-loss", "Squeeze sale", "Buy-back"];
 const MARKET = ["market open", "after hours", "market closed"];
+const SYSTEM = "0x8888888888888888888888888888888888888888";
+const SYSTEM_ABI = parseAbi(["function reserves(address) view returns (uint256)"]);
 const MAX_PER_CHAT = 5;
 const MAX_VAULTS = 300;
 
@@ -270,7 +272,7 @@ function render(e, v, chain) {
     case "AgentFrozen":
       return `🧊 <b>Your trading bot was frozen</b> by your watcher: ${esc(a.why)}. Only you can allow it again. ${tx}`;
     case "LowFuel":
-      return `⛽ <b>Your watcher is low on fuel.</b> Suuru tops it up daily; on mainnet the sponsor pot may need a refill. ${tx}`;
+      return `⛽ <b>Your watcher's fuel is low.</b> Suuru tops it up automatically (about every 10 minutes on testnet); on mainnet the sponsor pot is limited, so you can also add REACT to the watcher yourself. ${tx}`;
     case "GaveUp":
       return `⚠️ <b>A delivery to your vault failed twice</b>; your watcher retried once with more gas and stopped. Check your vault on the dashboard. ${rtx}`;
     case "Paused":
@@ -334,6 +336,11 @@ export async function alerts(env, scheduledMs) {
       const v = byVault[vault];
       const text = v && render(l, v, key);
       if (!text) continue;
+      // The vault says "low" whenever its small ETH tank cannot pay a refuel; only tell the owner if the watcher really is low.
+      if (l.eventName === "LowFuel") {
+        const r = await rc.readContract({ address: SYSTEM, abi: SYSTEM_ABI, functionName: "reserves", args: [v.watcher] }).catch(() => 0n);
+        if (r >= (key === "robinhood" ? 4_000_000_000_000_000_000n : 1_000_000_000_000_000_000n)) continue;
+      }
       for (const chat of v.chats) {
         await say(env, chat, `${text}\n<i>Vault ${shortAddr(vault)}</i>`);
         sent++;

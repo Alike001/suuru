@@ -24,6 +24,8 @@ const NETS = {
     low: parseEther("3"),
     give: parseEther("6"),
     dailyMax: parseEther("20"),
+    // The first proof vault ran out of delivery fuel on purpose (the project's last funds); feeding its watcher would only burn the float.
+    skip: ["0xD40EF7945178909bDe630aB6035c9f73374E69d0"],
   },
 };
 const ABI = parseAbi([
@@ -66,6 +68,7 @@ async function one(env, id, net, st, now) {
   const low = [];
   st.watchers.forEach((w, k) => {
     const x = reads[k];
+    if ((net.skip || []).includes(w.a)) return;
     if (x && (x[0] > 0n || x[1] < net.low)) low.push([w.a, x[0]]);
   });
   const wallet = createWalletClient({ account: privateKeyToAccount(env.OPS_KEY), chain: net.chain, transport: http() });
@@ -77,7 +80,10 @@ async function one(env, id, net, st, now) {
       break;
     }
     try {
-      await wallet.writeContract({ address: SYS, abi: ABI, functionName: "depositTo", args: [a], value: amount });
+      // Reactive's RPC rejects modern fee-style transactions ("Missing or invalid parameters"): send a legacy one, and wait for it
+      // so the next deposit cannot collide on the nonce.
+      const hash = await wallet.writeContract({ address: SYS, abi: ABI, functionName: "depositTo", args: [a], value: amount, type: "legacy", gasPrice: await pub.getGasPrice(), gas: 150_000n });
+      await pub.waitForTransactionReceipt({ hash, timeout: 25_000 });
       spent += amount;
       fed++;
     } catch (e) {
