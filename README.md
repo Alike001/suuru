@@ -40,6 +40,8 @@ pools and every real-price update, keeps the **market clock** (open, after hours
 - **Rebalancing** to your target mix, inside caps per action and per day.
 - **A leash for your trading bot**: too many trades or too much lost, and Reactive freezes it within seconds.
 - **A weekend report**: your result vs. simply holding, on-chain.
+- **Messages on Telegram** ([@SuuruAlertBot](https://t.me/SuuruAlertBot)): when Suuru sells, holds back a fake crash, freezes your bot or
+  sends the weekend report. Read-only: it holds no key.
 
 One transaction starts everything. You never hold REACT: the launcher sponsors your watcher's fuel.
 
@@ -108,7 +110,7 @@ Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Ch
 
 ## Real problems we hit
 
-33 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
+35 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
@@ -130,9 +132,16 @@ Swaps against real NVDA, TSLA and SPY pools are proven on a fork of Robinhood Ch
 ## Who pays for the watching
 
 Every reaction on Reactive Network costs REACT, and Reactive does not pay it for anyone. Suuru does: the launcher keeps a **sponsor
-pot** and gives each new watcher its first fuel and a daily top-up, so users never touch REACT. Each vault pays its own deliveries on
-its chain from a little ETH put in at the start. A watcher costs a few cents a month; after the hackathon Suuru would cover the pot
-with a small fee per action (or let users top up their own watcher). The pots are visible on the [status page](https://suuru.iamalikex.tech/status/).
+pot** and gives each new watcher its first fuel (2 lREACT on testnet) and a daily top-up, so users never touch REACT. Each vault pays its
+own deliveries on its chain from a little ETH put in at the start.
+
+A watcher in debt cannot react, so it cannot ask for fuel (we found 26 of 28 testnet watchers in debt, see problem #35). So a small
+**fuel keeper** in the worker checks every watcher every 10 minutes and deposits into Reactive's system contract for any in debt or low.
+It can only add fuel; it touches no vault.
+
+Measured cost: about 0.008 REACT per reaction. A demo watcher (heartbeat every ~17 minutes) uses under 1 lREACT a day. On mainnet a
+watcher hears every trade in its pools, thousands a day on NVDA: roughly 50–100 REACT a day, about $0.10–0.20 at today's price. After
+the hackathon Suuru would cover the pot with a small fee per action. The pots are on the [status page](https://suuru.iamalikex.tech/status/).
 
 ## Next
 
@@ -148,7 +157,7 @@ with a small fee per action (or let users top up their own watcher). The pots ar
 | [`test/`](test) | 63 tests, including forks of Base Sepolia and Robinhood Chain mainnet |
 | [`script/`](script) | Deployments; [`script/config/RobinhoodMainnet.sol`](script/config/RobinhoodMainnet.sol) is the mainnet catalog with its sources |
 | [`app/`](app) | Next.js app (static), docs in MDX, [`app/DESIGN.md`](app/DESIGN.md) |
-| [`worker/`](worker) | Cloudflare worker: testnet price mirror, demo gas, Reactive MCP check |
+| [`worker/`](worker) | Cloudflare worker: testnet price mirror, demo gas, Reactive MCP check, the Telegram bot, the fuel keeper |
 | [`deployments/`](deployments) | Every address and proof transaction |
 
 ## Run it

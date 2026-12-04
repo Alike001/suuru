@@ -23,7 +23,8 @@ export function TruthMeter({
   alt?: number;
   closed: boolean;
 }) {
-  const gap = real > 0 ? ((traded - real) / real) * 100 : 0;
+  const raw = real > 0 ? ((traded - real) / real) * 100 : 0;
+  const gap = Math.abs(raw) < 0.005 ? 0 : raw; // no "-0.00%"
   const abs = Math.abs(gap);
   const tone = abs < 0.5 ? "truth" : abs < 5 ? "gap" : "loss";
   const color = `var(--${tone})`;
@@ -36,11 +37,14 @@ export function TruthMeter({
           <span className="font-medium">{symbol}</span>
           {name && <span className="text-[13px] text-ink-3">{name}</span>}
         </div>
-        <div className="num shrink-0 text-[13px]">
-          <span className="text-ink">{price(traded)}</span>
-          <span className="text-ink-3"> traded · </span>
-          <span className="text-truth">{price(real)}</span>
-          <span className="text-ink-3"> real · </span>
+        <div className="num flex shrink-0 items-baseline justify-between gap-2 text-[13px] sm:justify-start sm:gap-0">
+          <span>
+            <span className="text-ink">{price(traded)}</span>
+            <span className="text-ink-3"> traded · </span>
+            <span className="text-truth">{price(real)}</span>
+            <span className="text-ink-3"> real</span>
+            <span className="hidden text-ink-3 sm:inline"> · </span>
+          </span>
           <span style={{ color }}>
             {gap >= 0 ? "+" : ""}
             {gap.toFixed(2)}%

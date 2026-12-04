@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useNetwork } from "@/components/network";
+import type { NetworkKey } from "@/config/networks";
 import { useEffect, useState } from "react";
 import { Card, Pill, Skeleton } from "@/components/ui";
 import { TruthMeter } from "@/components/signature";
@@ -33,7 +34,7 @@ function LiveRobinhood() {
   }, []);
   return (
     <Card className="p-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div>
           <div className="text-[13px] text-ink-3">Live from Robinhood Chain mainnet</div>
           <div className="font-medium">Is this price real right now?</div>
@@ -115,6 +116,7 @@ export default function Home() {
             ["Ignores fake weekend crashes", "While the market is closed, a dip must be deep and must last 30 minutes before Suuru sells. A crash in one thin pool, with Chainlink's 24/7 price not following, is held back."],
             ["Sells into weekend squeezes", "If your token trades far above the real price while the market sleeps, Suuru sells a part to the people overpaying, and buys it back at Monday's real price."],
             ["Keeps you on plan", "Your target mix, rebalanced only when a holding drifts past your band, with caps per action and per day."],
+            ["Messages you on Telegram", "Set it and forget it: @SuuruAlertBot tells you when Suuru sells, holds back a fake crash, or sends the weekend report. Read-only."],
             ["Puts your trading bot on a leash", "Let a bot or AI agent trade your vault. Too many trades or too much lost, and Reactive freezes it in seconds."],
             ["Never needs you to hold REACT", "One transaction starts your vault and your own watcher on Reactive Network. Its fuel is sponsored."],
             ["Tells you what it did", "Every action shows its full trail: the trade it saw, the decision on Reactive, the vault's transaction, and how many seconds it took. And a Monday report: your result vs. simply holding."],
@@ -131,15 +133,15 @@ export default function Home() {
         <h2 className="serif text-[40px]">Three ways to try it</h2>
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {[
-            ["Demo", "No wallet, nothing to install. We make you a demo wallet with play money and your own sandbox stocks. Crash one and watch Suuru react.", "Start the demo", "/app/"],
-            ["Testnet", "Your own wallet on Base Sepolia. Test stocks follow real Robinhood Chain prices every minute, and freeze when the real ones do.", "Use testnet", "/app/"],
-            ["Mainnet", "Real stock tokens on Robinhood Chain, watched by Reactive Network. Same contracts, proven on a copy of mainnet.", "Read about mainnet", "/docs/demo/"],
-          ].map(([t, d, cta, href], i) => (
-            <Card key={t} className="flex flex-col p-7">
+            ["demo", "Demo", "No wallet, nothing to install. We make you a demo wallet with play money and your own sandbox stocks. Crash one and watch Suuru react.", "Start the demo", "/app/"],
+            ["testnet", "Testnet", "Your own wallet on Base Sepolia. Test stocks follow real Robinhood Chain prices every minute, and freeze when the real ones do.", "Use testnet", "/app/"],
+            ["mainnet", "Mainnet", "Live on Robinhood Chain and Reactive Network mainnet: real stock tokens and USDG, your own wallet. Not audited: small amounts only.", "Use mainnet", "/app/"],
+          ].map(([k, t, d, cta, href], i) => (
+            <Card key={t} className="flex flex-col p-5 sm:p-7">
               <div className="num text-[13px] text-ink-3">0{i + 1}</div>
               <div className="serif mt-2 text-[30px]">{t}</div>
               <p className="mt-3 flex-1 text-[15px] leading-relaxed text-ink-2">{d}</p>
-              <Link href={href} className="mt-6 inline-flex h-10 w-fit items-center rounded-[6px] border border-border bg-raised px-4 text-[14px] hover:bg-surface">{cta} →</Link>
+              <WayLink k={k as NetworkKey} href={href}>{cta} →</WayLink>
             </Card>
           ))}
         </div>
@@ -170,5 +172,14 @@ function OpenApp() {
         </Link>
       )}
     </>
+  );
+}
+
+function WayLink({ k, href, children }: { k: NetworkKey; href: string; children: React.ReactNode }) {
+  const { setNet } = useNetwork();
+  return (
+    <Link href={href} onClick={() => setNet(k)} className="mt-6 inline-flex h-10 w-fit items-center rounded-[6px] border border-border bg-raised px-4 text-[14px] hover:bg-surface">
+      {children}
+    </Link>
   );
 }

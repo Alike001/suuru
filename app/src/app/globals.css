@@ -149,3 +149,12 @@ body::before {
 .docs th, .docs td { border-bottom: 1px solid var(--hairline); padding: 8px 6px; text-align: left; color: var(--text-2); }
 .docs th { color: var(--text); font-weight: 600; }
 .docs blockquote { border-left: 2px solid var(--accent); padding-left: 14px; color: var(--text-2); font-style: italic; }
+
+/* phones: tables scroll inside themselves, long addresses and code wrap, headings shrink */
+.docs table { display: block; max-width: 100%; overflow-x: auto; }
+.docs code { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .docs h1 { font-size: 34px; }
+  .docs h2 { font-size: 24px; }
+  .docs p, .docs li { font-size: 15px; }
+}

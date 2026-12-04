@@ -21,7 +21,7 @@ export function MarketPill() {
       <span aria-hidden>{market === "OPEN" ? "☀" : "☾"}</span>
       <span className="font-medium">{label}</span>
       <span className="text-ink-3 num whitespace-nowrap">
-        <span className="hidden sm:inline">{verb} in </span> {h > 0 ? `${h}h ` : ""}
+        {verb}<span className="hidden sm:inline"> in</span>{" "} {h > 0 ? `${h}h ` : ""}
         {m}m
       </span>
     </span>
@@ -83,14 +83,19 @@ export function Header() {
             <MarketPill />
           </span>
           <NetworkSwitch />
-          <Connect />
+          <span className="hidden md:inline-flex">
+            <Connect />
+          </span>
         </div>
       </div>
-      <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 pb-2 text-[14px] text-ink-2 md:hidden">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-1 gap-y-2 px-4 pb-2 text-[14px] text-ink-2 md:hidden">
         <Link className="rounded-[6px] px-2 py-1 hover:text-ink" href="/app/">App</Link>
         <Link className="rounded-[6px] px-2 py-1 hover:text-ink" href="/status/">Status</Link>
         <Link className="rounded-[6px] px-2 py-1 hover:text-ink" href="/docs/">Docs</Link>
-        <span className="ml-auto shrink-0"><MarketPill /></span>
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <Connect />
+          <MarketPill />
+        </span>
       </div>
     </header>
   );

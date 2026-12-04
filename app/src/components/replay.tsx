@@ -30,7 +30,7 @@ export function WeekendReplay() {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(300, Math.round(e.contentRect.width))));
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
   }, [d]);
@@ -108,7 +108,7 @@ export function WeekendReplay() {
         ))}
         <rect x={x(t0)} y={PAD.t} width={x(closeT) - x(t0)} height={H - PAD.t - PAD.b} fill="var(--reactive)" opacity="0.05" />
         <text x={x(t0) + 8} y={H - 12} fontSize="11" fill="var(--text-3)">{W < 560 ? "Market closed" : "Market closed: Fri 8 pm → Sun 8 pm (New York)"}</text>
-        <text x={x(closeT) + 8} y={H - 12} fontSize="11" fill="var(--text-3)">Reopened</text>
+        <text x={W < 400 ? W - PAD.r : x(closeT) + 8} y={H - 12} fontSize="11" textAnchor={W < 400 ? "end" : "start"} fill="var(--text-3)">Reopened</text>
         <path d={realPath} fill="none" stroke="var(--truth)" strokeWidth="2" strokeDasharray="6 5" />
         <path d={path} fill="none" stroke="var(--text)" strokeWidth="1.4" opacity="0.85" />
         {stopFired && (

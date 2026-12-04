@@ -83,7 +83,7 @@ export default function AppPage() {
         </div>
       )}
       {net.key !== "demo" && actor.needsConnect && (
-        <Card className="p-8 text-center">
+        <Card className="p-5 sm:p-8 text-center">
           <h2 className="serif text-[32px]">Connect a wallet for {net.key === "mainnet" ? "mainnet" : "testnet"}</h2>
           <p className="mx-auto mt-2 max-w-md text-ink-2">
             {net.key === "mainnet" ? "Robinhood Chain, real stock tokens, watched by Reactive Network. You never need REACT." : "Base Sepolia, test stocks that follow real Robinhood prices."} Or switch to Demo above to try without a wallet.
@@ -140,7 +140,7 @@ function MainnetSoon() {
 
 function Steps({ steps, at }: { steps: string[]; at: number }) {
   return (
-    <ol className="mt-6 grid gap-2 md:grid-cols-5">
+    <ol className="mt-6 grid grid-cols-1 gap-2 md:grid-cols-5">
       {steps.map((s, i) => (
         <li key={s} className={`rounded-[8px] border px-3 py-2.5 text-[13px] ${i < at ? "border-truth/40 text-truth" : i === at ? "border-accent text-ink" : "border-border text-ink-3"}`}>
           <span className="num mr-1.5">{i < at ? "✓" : i + 1}</span>
@@ -215,7 +215,7 @@ function DemoOnboarding({ onStart, onDone }: { onStart: () => void; onDone: () =
   };
 
   return (
-    <Card className="p-6 md:p-8">
+    <Card className="p-5 md:p-8">
       <h1 className="serif text-[40px] leading-tight">Try Suuru in about a minute</h1>
       <p className="mt-2 max-w-2xl text-ink-2">
         We make you a demo wallet in this browser, give it test ETH, and build your own sandbox: stocks that start at today&apos;s
@@ -321,7 +321,7 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
       setHint("Your wallet can now show tUSD and the five stocks by name.");
     });
   return (
-    <Card className="p-6 md:p-8">
+    <Card className="p-5 md:p-8">
       <h1 className="serif text-[40px] leading-tight">Start Suuru on {net.key === "mainnet" ? "Robinhood Chain" : "testnet"}</h1>
       <p className="mt-2 text-ink-2">
         {net.key === "mainnet"
@@ -348,7 +348,7 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
         </div>
       )}
       <div className="mt-8 font-medium">{net.kit ? "3" : "1"} · Your basket (the rest stays cash)</div>
-      <div className="mt-3 grid gap-2 md:grid-cols-5">
+      <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-5">
         {SYMBOLS.map((s, i) => (
           <label key={s} className={`rounded-[8px] border p-3 ${picks.includes(i) ? "border-accent" : "border-border"}`}>
             <div className="flex items-center justify-between">
@@ -425,7 +425,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
   return (
     <div className="space-y-8">
     <Intro />
-    <div className="grid gap-8 lg:grid-cols-[1.45fr_1fr]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] [&>*]:min-w-0">
       <div className="space-y-8">
         <Card className="p-7 md:p-8">
           <div className="text-[13px] text-ink-3">Your vault · {short(v.address)}</div>
@@ -489,12 +489,12 @@ function Intro() {
     } catch {}
   };
   return (
-    <Card className="p-7">
+    <Card className="p-5 sm:p-7">
       <div className="flex items-start justify-between gap-4">
         <h2 className="serif text-[28px]">How to read this page</h2>
         <Button variant="ghost" onClick={close}>Got it</Button>
       </div>
-      <ol className="mt-5 grid gap-6 md:grid-cols-4">
+      <ol className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-4">
         {[
           ["Your vault", "What you own. Each stock has a truth meter: the dot is the traded price, the green tick is the real price."],
           ["Try a scenario", "Crash or squeeze your own sandbox stock. It is a real trade on testnet."],
@@ -555,12 +555,12 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
       await moveSandbox(net, actor.wallet!, kit, nv, base);
     }, "NVDA's pool is back at its real price.");
   return (
-    <Card className="p-7">
-      <div className="flex items-baseline justify-between gap-3">
+    <Card className="p-5 sm:p-7">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
         <h3 className="font-medium">Try a scenario on your sandbox</h3>
         <span className="text-[12px] text-ink-3">{closed ? "Market closed now: weekend rules apply" : market === "EXTENDED" ? "After hours now: weekday rules apply" : "Market open now: weekday rules apply"}</span>
       </div>
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
         <Button variant="quiet" busy={busy === "real"} onClick={realCrash}>Real crash: NVDA market −{closed ? 18 : 10}%</Button>
         <Button variant="quiet" busy={busy === "fake"} onClick={fakeCrash}>Fake crash: one NVDA pool dumped</Button>
         <Button variant="quiet" busy={busy === "squeeze"} onClick={squeeze}>Squeeze GME +60%</Button>
@@ -581,13 +581,14 @@ function WatcherCard({ net, v, w }: { net: Network; v: VaultState; w: WatcherSta
   const fuel = w ? Number(formatEther(w.reserves)) : 0;
   const late = v.lastAlive && Date.now() / 1000 - v.lastAlive > 45 * 60;
   return (
-    <Card className="p-7">
+    <Card className="p-5 sm:p-7">
       <div className="flex items-center justify-between">
         <h3 className="font-medium">Your watcher on Reactive</h3>
         <Pill tone={!w?.exists ? "gap" : late ? "loss" : "truth"}>{!w ? "…" : !w.exists ? "being born" : late ? "late" : "alive"}</Pill>
       </div>
       <a className="num mt-1 block text-[12px] text-ink-3 underline decoration-dotted" href={explorer.raddr(net, v.watcher)} target="_blank" rel="noreferrer">
-        {v.watcher} on {net.reactive.name}
+        <span className="sm:hidden">{short(v.watcher)}</span>
+        <span className="hidden sm:inline">{v.watcher}</span> on {net.reactive.name}
       </a>
       <dl className="mt-4 grid grid-cols-2 gap-y-3 text-[14px]">
         <dt className="text-ink-3">Reactions</dt>
@@ -595,7 +596,7 @@ function WatcherCard({ net, v, w }: { net: Network; v: VaultState; w: WatcherSta
         <dt className="text-ink-3">Calls to your vault</dt>
         <dd className="num text-right">{w ? String(w.callbacks) : "…"}</dd>
         <dt className="text-ink-3">Last heartbeat</dt>
-        <dd className="num text-right">{v.lastAlive ? ago(v.lastAlive) : "waiting for the first tick"}</dd>
+        <dd className={`text-right ${v.lastAlive ? "num" : "text-ink-2"}`}>{v.lastAlive ? ago(v.lastAlive) : "first one soon"}</dd>
         <dt className="text-ink-3">Fuel (sponsored)</dt>
         <dd className="num text-right">{fuel.toFixed(3)} {net.reactive.nativeCurrency.symbol}</dd>
       </dl>
@@ -704,7 +705,7 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
     </label>
   );
   return (
-    <Card className="p-7">
+    <Card className="p-5 sm:p-7">
       <div className="flex items-center justify-between">
         <h3 className="font-medium">Your rules</h3>
         {!edit && <Button variant="ghost" disabled={!actor.wallet} onClick={() => setEdit(true)}>Edit</Button>}
@@ -749,7 +750,7 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
 
 function AlertsCard({ v }: { v: VaultState }) {
   return (
-    <Card className="p-7">
+    <Card className="p-5 sm:p-7">
       <h3 className="font-medium">Set it and forget it, with a message when it matters</h3>
       <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
         Get a Telegram message when Suuru sells, rebalances, holds back a fake crash, freezes your trading bot, runs low on fuel, or sends the
@@ -773,7 +774,7 @@ function LeashCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
   const [busy, setBusy] = useState(false);
   const none = v.agent === "0x0000000000000000000000000000000000000000";
   return (
-    <Card className="p-7">
+    <Card className="p-5 sm:p-7">
       <div className="flex items-center justify-between">
         <h3 className="font-medium">Leash for your trading bot</h3>
         {!none && <Pill tone={v.agentFrozen ? "loss" : "truth"}>{v.agentFrozen ? "frozen by Reactive" : "allowed"}</Pill>}
@@ -810,7 +811,7 @@ function OwnerCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
     try { await f(); onDone(); } finally { setBusy(null); }
   };
   return (
-    <Card className="p-7">
+    <Card className="p-5 sm:p-7">
       {dialog}
       <h3 className="font-medium">Yours, always</h3>
       <p className="mt-1 text-[13px] text-ink-2">No admin, no upgrade. Pause the rules or take everything out at any time, even without this website.</p>
