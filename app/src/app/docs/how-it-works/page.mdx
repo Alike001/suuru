@@ -32,3 +32,10 @@ On testnet, when a demo wallet crashed its own NVDA by 10% while the market was 
 
 US market hours in New York time with daylight saving, the NYSE holidays and early closes for 2026–2028 (from nyse.com). It is the
 same code in the contracts and in this app, checked against an independent model on 5,496 timestamps.
+
+## How often does the timer call my vault?
+
+Your watcher checks your rules on every timer tick (about every 15 minutes). On **testnet** it also calls your vault on every tick (a
+heartbeat and a rebalance check). On **Robinhood Chain** every call from Reactive to your vault costs a little ETH (about a cent), so the
+watcher calls it only every **12th tick, about every 3 hours**. Stop-loss and squeeze sales are not on this timer: they react to swaps
+and price updates within seconds. Your dashboard shows how much delivery fuel your vault has left and lets you add more.

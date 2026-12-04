@@ -48,3 +48,5 @@ Earlier deployments: testnet-v1.md (first owner, live stop-loss 0.6 s), testnet-
 2. It built its sandbox (begin, then finish with no faucet fuel): [0xd9ee91b6...2b4f](https://sepolia.basescan.org/tx/0xd9ee91b6e21ba4dd2c7ee817482960d8d1b033047c4f1221ad850d3c24e32b4f).
 3. Its watcher [0xadBbA6EdF42C98A2AE8dc614Bc2E1fb55d716a8d](https://lasna.reactscan.net/address/0xadBbA6EdF42C98A2AE8dc614Bc2E1fb55d716a8d) was born about 5 s later with 0.5 lREACT of sponsored fuel; the user never held REACT.
 4. Vault 0x6439b0162D5c4e1FF8b886ccfc37944f826A5c5D: $200 sandbox NVDA, $200 sandbox GME, $600 cash.
+
+> Note: testnet v6 was deployed before the heartbeat throttle (`heartbeatEvery`, mainnet only) was added to the watcher; on testnet it is 1 (a call on every tick), so behaviour is identical. The throttle is live on mainnet v4.

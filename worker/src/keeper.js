@@ -20,10 +20,10 @@ const NETS = {
   },
   mainnet: {
     chain: defineChain({ id: 1597, name: "Reactive Network", nativeCurrency: { name: "REACT", symbol: "REACT", decimals: 18 }, rpcUrls: { default: { http: ["https://mainnet-rpc.rnk.dev"] } } }),
-    launchers: ["0xe4a5083f62585A213eDB3f40EACC4853B2a8feaA"],
-    low: parseEther("4"),
-    give: parseEther("10"),
-    dailyMax: parseEther("30"),
+    launchers: ["0xE115A5C0F92625729591f6d1f2BD627119479481"],
+    low: parseEther("3"),
+    give: parseEther("6"),
+    dailyMax: parseEther("20"),
   },
 };
 const ABI = parseAbi([

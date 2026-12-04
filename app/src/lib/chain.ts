@@ -354,3 +354,26 @@ export async function catalogTokens(net: Network) {
   const cat = await originClient(net).readContract({ address: net.factory!, abi: factoryAbi, functionName: "catalog" });
   return cat.map((h, i) => ({ i, token: h.token, pool: h.pool, feed: h.feed }));
 }
+
+// ---- delivery fuel: the vault's own ETH at the callback proxy, which pays every delivery from Reactive to the vault
+const PROXY = "0x476F44b11F5C942c58f4c8E3d0300E5710743585" as const;
+const proxyAbi = [
+  { type: "function", name: "reserves", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "debts", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "depositTo", stateMutability: "payable", inputs: [{ type: "address" }], outputs: [] },
+] as const;
+export const proxyDepositAbi = proxyAbi;
+export const CALLBACK_PROXY = PROXY;
+
+export type DeliveryFuel = { reserves: bigint; debt: bigint; costPerDelivery: bigint };
+
+/** One delivery costs ~277k gas (measured on Robinhood Chain). */
+export async function readDeliveryFuel(net: Network, vault: Address): Promise<DeliveryFuel> {
+  const c = originClient(net);
+  const [reserves, debt, gasPrice] = await Promise.all([
+    c.readContract({ address: PROXY, abi: proxyAbi, functionName: "reserves", args: [vault] }),
+    c.readContract({ address: PROXY, abi: proxyAbi, functionName: "debts", args: [vault] }),
+    c.getGasPrice(),
+  ]);
+  return { reserves, debt, costPerDelivery: gasPrice * 277_000n };
+}

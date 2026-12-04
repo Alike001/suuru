@@ -98,9 +98,9 @@ export const NETWORKS: Record<NetworkKey, Network> = {
     rpcs: robinhood.rpcUrls.default.http as unknown as string[],
     reactive: reactiveMainnet,
     live: true, // deployed 3 Dec 2026 (deployments/mainnet.md)
-    factory: "0x3506c7E65C475e9ee56A8D8cEAC434220c919C4B",
-    legacy: ["0xCE7427CD499c0755aD2697A10C03742658d784BD", "0x56eAE65851F641B2065c74A4e49e111cA1f42f4c"],
-    launcher: "0xe4a5083f62585A213eDB3f40EACC4853B2a8feaA",
+    factory: "0xC0b53C22f7b83d15fF924a0302EBD75C313e94F9",
+    legacy: ["0x3506c7E65C475e9ee56A8D8cEAC434220c919C4B", "0xCE7427CD499c0755aD2697A10C03742658d784BD", "0x56eAE65851F641B2065c74A4e49e111cA1f42f4c"],
+    launcher: "0xE115A5C0F92625729591f6d1f2BD627119479481",
     usd: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
     worker: "https://suuru-worker.hammedoye10.workers.dev",
     usdSymbol: "USDG",

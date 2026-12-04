@@ -10,9 +10,9 @@ import { useMood } from "@/components/mood";
 import { Button, Card, Pill, Skeleton, ago, short, usd, useConfirm } from "@/components/ui";
 import { FuelGauge, TrailCard, TruthMeter } from "@/components/signature";
 import { NAMES, SYMBOLS, type Network } from "@/config/networks";
-import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, vaultOf, findVault, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
+import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, readDeliveryFuel, vaultOf, findVault, type DeliveryFuel, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
 import {
-  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, rearm, startVault, watchToken, withdrawAll, friendly,
+  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, rearm, startVault, topUpDelivery, watchToken, withdrawAll, friendly,
   DEFAULT_RULES,
 } from "@/lib/actions";
 import { tokenAbi } from "@/abi";
@@ -333,7 +333,7 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
       }
       // 2) then start: the vault is created at that address, already holding everything
       const main = net.key === "mainnet";
-      await startVault(net, w, picks, picks.map((i) => (weights[i] || 0) * 100), main ? 20_000_000_000_000n : 1_000_000_000_000_000n, main ? 0n : 2_000_000_000_000_000n);
+      await startVault(net, w, picks, picks.map((i) => (weights[i] || 0) * 100), main ? 500_000_000_000_000n : 1_000_000_000_000_000n, main ? 0n : 2_000_000_000_000_000n);
       onDone();
     });
   const addToWallet = () =>
@@ -393,6 +393,7 @@ function TestnetOnboarding({ actor, onDone }: { actor: ReturnType<typeof useActo
       <p className="mt-6 text-[13px] text-ink-3">
         Your wallet will ask you to confirm one transaction per token (moving it to your vault&apos;s address), then one to start: the vault
         is born already holding everything. Suuru only looks after what is inside the vault, never your wallet.
+        {net.key === "mainnet" && " Starting also puts 0.0005 ETH (about $0.80) into your vault as delivery fuel: every call from Reactive to your vault is paid from it, about ten days' worth. The dashboard shows what is left and lets you add more. Keep a little more ETH in the wallet for gas."}
       </p>
       {waiting.length > 0 && (
         <p className="mt-3 rounded-[6px] border border-border bg-raised p-3 text-[14px] text-ink-2">
@@ -414,6 +415,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
   const { market } = useMood();
   const [v, setV] = useState<VaultState | null>(null);
   const [w, setW] = useState<WatcherState | null>(null);
+  const [dfuel, setDfuel] = useState<DeliveryFuel | null>(null);
   const [trail, setTrail] = useState<Trail[] | null>(null);
   const [sandbox, setSandbox] = useState<Address | null>(null);
   const seen = useRef<Set<number>>(new Set());
@@ -424,6 +426,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
     const st = await readVault(net, vaultAddr);
     setV(st);
     readWatcher(net, st.watcher).then(setW).catch(() => {});
+    readDeliveryFuel(net, vaultAddr).then(setDfuel).catch(() => {});
     readTrail(net, st)
       .then((t) => {
         const nf = new Set<number>();
@@ -510,7 +513,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
       </div>
 
       <div className="space-y-8">
-        <WatcherCard net={net} v={v} w={w} />
+        <WatcherCard net={net} v={v} w={w} dfuel={dfuel} actor={actor} onDone={load} />
         <RulesCard net={net} v={v} actor={actor} onDone={load} />
         <AlertsCard v={v} />
         <LeashCard net={net} v={v} actor={actor} onDone={load} />
@@ -650,11 +653,54 @@ function fmtHours(h: number): string {
   return `about ${Math.max(1, Math.round(h * 60))} minutes`;
 }
 
-function WatcherCard({ net, v, w }: { net: Network; v: VaultState; w: WatcherState | null }) {
+function DeliveryFuelRow({ net, v, dfuel, actor, onDone }: { net: Network; v: VaultState; dfuel: DeliveryFuel | null; actor: ReturnType<typeof useActor>; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!dfuel) return null;
+  const main = net.key === "mainnet";
+  const topWei = main ? 500_000_000_000_000n : 1_000_000_000_000_000n; // 0.0005 / 0.001 ETH
+  const perDay = main ? 7.7 : 93; // heartbeats a day: every ~3 h on mainnet, every ~15 min on testnet
+  const net_ = dfuel.reserves > dfuel.debt ? dfuel.reserves - dfuel.debt : 0n;
+  const days = dfuel.costPerDelivery > 0n ? Number(net_) / (Number(dfuel.costPerDelivery) * perDay) : 0;
+  const low = dfuel.debt > 0n || net_ === 0n || days < 2;
+  const sym = net.chain.nativeCurrency.symbol;
+  const go = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await topUpDelivery(net, actor.wallet!, v.address, topWei);
+      onDone();
+    } catch (e) {
+      setErr(friendly(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-4 rounded-[8px] border border-border bg-raised p-3 text-[13px]">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-ink-3">Delivery fuel (your vault&apos;s {sym})</span>
+        <span className="num">{Number(formatEther(net_)).toFixed(5)} {sym}</span>
+      </div>
+      <p className={`mt-1 ${low ? "text-loss" : "text-ink-3"}`}>
+        {net_ === 0n
+          ? "Empty: deliveries from your watcher stop until you add some."
+          : `About ${days >= 2 ? `${Math.round(days)} days` : `${Math.max(1, Math.round(days * 24))} hours`} of heartbeats at today's gas price.`}{" "}
+        Every call from Reactive to your vault is paid from this, about {Number(formatEther(dfuel.costPerDelivery)).toFixed(6)} {sym} each.
+      </p>
+      <Button variant="quiet" className="mt-2" busy={busy} disabled={!actor.wallet} onClick={go}>
+        Add {formatEther(topWei)} {sym}
+      </Button>
+      {err && <p className="mt-2 text-loss">{err}</p>}
+    </div>
+  );
+}
+
+function WatcherCard({ net, v, w, dfuel, actor, onDone }: { net: Network; v: VaultState; w: WatcherState | null; dfuel: DeliveryFuel | null; actor: ReturnType<typeof useActor>; onDone: () => void }) {
   const fuel = w ? Number(formatEther(w.reserves)) : 0;
   const hoursLeft = useFuelHours(fuel, !!w?.exists);
   const main = net.key === "mainnet";
-  const late = v.lastAlive && Date.now() / 1000 - v.lastAlive > 45 * 60;
+  const late = v.lastAlive && Date.now() / 1000 - v.lastAlive > (net.key === "mainnet" ? 8 * 3600 : 45 * 60);
   return (
     <Card className="p-5 sm:p-7">
       <div className="flex items-center justify-between">
@@ -688,6 +734,7 @@ function WatcherCard({ net, v, w }: { net: Network; v: VaultState; w: WatcherSta
         What is this? Your own contract on Reactive Network. It hears every trade in your pools and every real-price update, keeps the
         market clock, and calls your vault when your rules say so. Its fuel is paid for by Suuru.
       </p>
+      <DeliveryFuelRow net={net} v={v} dfuel={dfuel} actor={actor} onDone={onDone} />
       <CheckWatcher net={net} rc={v.watcher} />
     </Card>
   );

@@ -32,6 +32,12 @@ contract SuuruWatcher {
     uint256 internal constant AGENT_TRADES_PER_HOUR = 5;
     uint256 internal constant AGENT_LOSS_PER_DAY = 50; // dollars lost to price impact and fees, per UTC day
     uint256 internal constant BPS = 10_000;
+    /// @dev Every vault callback is paid by the vault in the destination chain's gas: ~277k gas each. On Robinhood Chain
+    ///      that is about a cent, so a heartbeat every ~15 minutes would cost a vault about $0.75 a day. The watcher still
+    ///      runs its rules on every timer tick (that costs sponsored REACT, not the owner's ETH) but only calls the vault
+    ///      every HEARTBEAT_EVERY_MAINNET-th tick (about 3 hours). Stop-loss and squeeze sales are event-driven and unaffected.
+    uint256 internal constant ROBINHOOD_CHAIN = 4663;
+    uint32 internal constant HEARTBEAT_EVERY_MAINNET = 12;
 
     address public launcher;
     uint256 public chainId; // the origin and destination chain (Base Sepolia or Robinhood Chain)
@@ -64,6 +70,8 @@ contract SuuruWatcher {
     uint40 public agentHour;
     uint32 public agentTradesThisHour;
     uint64 public agentDay;
+    uint32 public beats; // timer ticks since the last heartbeat call to the vault
+    uint32 public heartbeatEvery; // call the vault on every Nth timer tick (1 on testnet)
     uint128 public agentLossToday;
     mapping(bytes32 => bool) public retried;
 
@@ -90,6 +98,7 @@ contract SuuruWatcher {
         require(launcher == address(0), "init");
         launcher = msg.sender;
         (chainId, vault, proxy, usdDec, _rules) = (chainId_, vault_, proxy_, usdDec_, rules_);
+        heartbeatEvery = chainId_ == ROBINHOOD_CHAIN ? HEARTBEAT_EVERY_MAINNET : 1;
         count = pools_.length;
         for (uint256 i; i < pools_.length; i++) {
             _pool[i] = Pool(pools_[i], stock0_[i], dec_[i]);
@@ -162,7 +171,10 @@ contract SuuruWatcher {
             (SuuruRules.Watch memory w, SuuruRules.Signal s) = _rules.onTick(watch(i), block.timestamp);
             _apply(uint8(i), w, s);
         }
-        _call(abi.encodeCall(SuuruVault.tick, (address(0))), GAS); // heartbeat + rebalance check
+        if (++beats >= heartbeatEvery) {
+            beats = 0;
+            _call(abi.encodeCall(SuuruVault.tick, (address(0))), GAS); // heartbeat + rebalance check
+        }
         if (Rx.SYS.reserves(address(this)) < LOW_FUEL && block.timestamp > uint256(lastRefuelAsk) + 1 hours) {
             lastRefuelAsk = uint40(block.timestamp);
             // sponsored fuel from the launcher (both networks; the only way on mainnet, which has no faucet)

@@ -2,7 +2,7 @@ import { createWalletClient, fallback, http, parseEther, type Address, type Wall
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { factoryAbi, kitAbi, stageAbi, tokenAbi, vaultAbi } from "@/abi";
 import type { Network } from "@/config/networks";
-import { originClient } from "./chain";
+import { CALLBACK_PROXY, originClient, proxyDepositAbi } from "./chain";
 
 // ------------------------------------------------------------------------------------ the demo wallet
 // A throwaway key kept in this browser only. Testnet play money: never send it anything real.
@@ -154,3 +154,7 @@ export function friendly(e: unknown): string {
   if (/unknown rpc error/i.test(text)) return "Your wallet did not complete the request. Nothing was lost: try again.";
   return (any?.shortMessage ?? any?.message ?? String(e)).split("\n")[0];
 }
+
+/** Add ETH to the vault's delivery fuel at the callback proxy (anyone may; the vault pays its own deliveries from it). */
+export const topUpDelivery = (net: Network, w: WalletClient, vault: Address, wei: bigint) =>
+  send(net, w, { address: CALLBACK_PROXY, abi: proxyDepositAbi, functionName: "depositTo", args: [vault], value: wei, gas: 200_000n } as never);

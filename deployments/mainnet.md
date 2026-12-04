@@ -1,3 +1,23 @@
+# Suuru on MAINNET v4 (Reactive Network 1597 + Robinhood Chain 4663), 4 Dec 2026
+
+v4 adds: on Robinhood Chain the watcher calls the vault only every 12th timer tick (about 3 hours) instead of every tick, because each
+delivery costs the vault ETH (found on v3's proof vault, which ran dry in two hours).
+
+| Contract | Network | Address |
+|---|---|---|
+| SuuruLauncher (sponsor pot 52 REACT, birth fuel 8, top-up 4) | Reactive mainnet | [0xE115A5C0F92625729591f6d1f2BD627119479481](https://reactscan.net/address/0xE115A5C0F92625729591f6d1f2BD627119479481) |
+| SuuruWatcher implementation | Reactive mainnet | 0x82550d499728c5B62b1cA73D1A551539c161775e |
+| SuuruFactory | Robinhood Chain | [0xC0b53C22f7b83d15fF924a0302EBD75C313e94F9](https://robinhoodchain.blockscout.com/address/0xC0b53C22f7b83d15fF924a0302EBD75C313e94F9) |
+
+Deploys: launcher [0x0db21fa9…](https://reactscan.net/tx/0x0db21fa9d1de989e9016deb4b3483c4ec4535ab24fc1482b0e1211433341ad44) · factory [0xe894d8e2…](https://robinhoodchain.blockscout.com/tx/0xe894d8e25c65b2506188490fddd4f7bf30a0266adce60e1aaa7f789c3b4df97e)
+
+## v4 proof
+- start (AAPL, TSLA, SPY): [0x393bbd72…](https://robinhoodchain.blockscout.com/tx/0x393bbd72b47222f59cb9c4feb3ec3f66229af9a7ee51208f8326f9e0fc987c7e), vault 0x6f9ce15649Dd2de38Acb625aC38a313af7f5a442
+- watcher born on Reactive mainnet ~6 s later: [0xD40EF7945178909bDe630aB6035c9f73374E69d0](https://reactscan.net/address/0xD40EF7945178909bDe630aB6035c9f73374E69d0), `heartbeatEvery()` = 12 on the live watcher
+- first callback on Robinhood ~8 s after the start: [0xeefad1d5…](https://robinhoodchain.blockscout.com/tx/0xeefad1d5fb6656682efb8b597c9703188c0be8a270b1e50ba49c8a84defa3e30)
+
+---
+
 # Suuru on MAINNET v3 (Reactive Network 1597 + Robinhood Chain 4663), 4 Dec 2026
 
 v3 adds: a stock sold by a stop-loss is not bought back by the rebalance (owner re-arms it); sponsor birth fuel 20 REACT, top-up 10.
