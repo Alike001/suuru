@@ -148,7 +148,7 @@ export function friendly(e: unknown): string {
   if (any?.code === 4001 || any?.cause?.code === 4001 || /reject|denied|declined|cancel/i.test(text))
     return "You declined in your wallet. Nothing was lost: press the button again to continue.";
   if (/insufficient funds|exceeds the balance|gas required exceeds/i.test(text))
-    return "Not enough ETH for gas in this wallet. On testnet, use “Get test ETH for gas”.";
+    return "Not enough ETH for gas in this wallet right now (the test network's gas price may have spiked). On testnet, use “Get test ETH for gas”; in the demo, start over with a fresh wallet.";
   if (/chain mismatch|does not match the target chain|switch/i.test(text)) return "Your wallet is on another network: switch it, then try again.";
   if (/timeout|timed out|fetch failed|network error|429/i.test(text)) return "The network was slow to answer. Please try again in a moment.";
   if (/unknown rpc error/i.test(text)) return "Your wallet did not complete the request. Nothing was lost: try again.";

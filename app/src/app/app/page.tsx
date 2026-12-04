@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatEther, isAddress, type Address, type WalletClient } from "viem";
+import { formatEther, isAddress, parseEther, type Address, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { useAccount, useSwitchChain, useWalletClient } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
@@ -165,12 +165,30 @@ function DemoOnboarding({ onStart, onDone }: { onStart: () => void; onDone: () =
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [stuck, setStuck] = useState(false); // the demo wallet cannot afford the network's gas right now
   const [log, setLog] = useState<{ text: string; tx?: string; reactive?: boolean }[]>([]);
   const add = (text: string, tx?: string, reactive?: boolean) => setLog((l) => [...l, { text, tx, reactive }]);
+
+  /** Base Sepolia's gas price can jump 100x for a while. Say so, instead of failing with a wallet error. */
+  const checkGas = async (me: `0x${string}`, gas: bigint, value: bigint) => {
+    const c = originClient(net);
+    const [bal, price] = await Promise.all([c.getBalance({ address: me }), c.getGasPrice()]);
+    const need = (gas * price * 13n) / 10n + value;
+    if (bal < need) {
+      setStuck(true);
+      const gwei = Number(price) / 1e9;
+      throw new Error(
+        gwei > 0.05
+          ? `The test network's gas price is unusually high right now (${gwei.toFixed(2)} gwei, usually 0.01), so this step would cost about ${Number(formatEther(need)).toFixed(4)} ETH and your demo wallet has ${Number(formatEther(bal)).toFixed(4)}. Nothing is lost: start over with a fresh wallet, or try again in a few minutes when it calms down.`
+          : `Your demo wallet has ${Number(formatEther(bal)).toFixed(4)} ETH and this step needs about ${Number(formatEther(need)).toFixed(4)}. Nothing is lost: start over with a fresh wallet.`,
+      );
+    }
+  };
 
   const run = async () => {
     setBusy(true);
     setErr(null);
+    setStuck(false);
     onStart();
     try {
       const k = demoKey(true)!;
@@ -187,11 +205,13 @@ function DemoOnboarding({ onStart, onDone }: { onStart: () => void; onDone: () =
       setStep(2);
       const w = demoWallet(net)!;
       if (!(await sandboxOf(net, me))) {
+        await checkGas(me, 9_000_000n, 0n);
         const tx = await demoBegin(net, w);
         add("Your sandbox: your own NVDA, at today's real price", tx);
       }
       setStep(3);
       if (!(await vaultOf(net, me))) {
+        await checkGas(me, 9_500_000n, parseEther("0.006"));
         const tx = await demoFinish(net, w);
         add("Your GME, $1,000 of play money and your Suuru vault", tx);
       }
@@ -227,14 +247,17 @@ function DemoOnboarding({ onStart, onDone }: { onStart: () => void; onDone: () =
         <span className="font-medium text-ink">{["Step 1 · ", "Step 2 · ", "Step 3 · ", "Step 4 · ", "Step 5 · ", "Done · "][step]}</span>
         {EXPLAIN[step]}
       </p>
-      <div className="mt-6 flex items-center gap-3">
+      <div className="mt-6 flex flex-wrap items-center gap-3">
         {step < 5 ? (
           <Button onClick={run} busy={busy}>{step === 0 ? "Start the demo" : busy ? "Working…" : "Continue"}</Button>
         ) : (
           <Button onClick={onDone}>Open my dashboard →</Button>
         )}
-        {err && <span className="text-[14px] text-loss">{err}</span>}
+        {stuck && !busy && (
+          <Button variant="quiet" onClick={() => { forgetDemo(); location.reload(); }}>Start over with a fresh wallet</Button>
+        )}
       </div>
+      {err && <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-loss">{err}</p>}
       {log.length > 0 && (
         <ul className="mt-6 space-y-1.5 text-[14px]">
           {log.map((l, i) => (
