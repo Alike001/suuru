@@ -192,6 +192,7 @@ timer instead of on every swap, are on the roadmap.
 
 ## Next
 
+- A **"top up my watcher"** button, so users can fund their own watcher's fuel with REACT (today they can fund the vault's delivery fuel with ETH; the watcher's REACT comes from Suuru's sponsor pot).
 - Rules per stock, and adding stocks to a running vault.
 - More stocks from the Robinhood token list (each needs its pool and Chainlink feed checked, as the five are).
 - An audit before real amounts.
