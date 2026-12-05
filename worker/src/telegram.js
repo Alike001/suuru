@@ -310,6 +310,7 @@ export async function alerts(env, scheduledMs) {
   const to = Math.floor(scheduledMs / 1000) - 30; // a little lag lets slow RPCs catch up
   const from = to - 60;
   let sent = 0;
+  let dirty = false;
   for (const key of Object.keys(CHAINS)) {
     const vaults = Object.entries(s.vaults).filter(([, v]) => v.chain === key && v.chats.length);
     if (!vaults.length) continue;
@@ -340,6 +341,12 @@ export async function alerts(env, scheduledMs) {
       if (l.eventName === "LowFuel") {
         const r = await rc.readContract({ address: SYSTEM, abi: SYSTEM_ABI, functionName: "reserves", args: [v.watcher] }).catch(() => 0n);
         if (r >= (key === "robinhood" ? 4_000_000_000_000_000_000n : 1_000_000_000_000_000_000n)) continue;
+        // An empty vault (after "Withdraw everything") has nothing to protect and is not fuelled: no nagging. And at most one a day.
+        const vals = await c.readContract({ address: vault, abi: VAULT_ABI, functionName: "values" }).catch(() => null);
+        if (vals && vals.reduce((a, b) => a + b, 0n) < 1_000_000n) continue;
+        if (Date.now() - (v.lowAt || 0) < 24 * 3600_000) continue;
+        v.lowAt = Date.now();
+        dirty = true;
       }
       for (const chat of v.chats) {
         await say(env, chat, `${text}\n<i>Vault ${shortAddr(vault)}</i>`);
@@ -347,6 +354,7 @@ export async function alerts(env, scheduledMs) {
       }
     }
   }
+  if (dirty) await save(env, s);
   return { telegram: { vaults: Object.keys(s.vaults).length, sent } };
 }
 export const _test = { render, rangeFor, inWindow, describe, client, CHAINS, VAULT_EVENTS, WATCHER_EVENTS };
