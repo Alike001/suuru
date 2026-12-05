@@ -68,6 +68,8 @@ in about 1–2 s**. The stock stays sold (cash in the vault) until you press **R
 
 Testnet prices follow the real market, so a real stop-loss needs a real fall; the demo is where you can crash prices yourself.
 
+Each wallet has **one vault** (the factory creates it at a fixed address), and its rules stay editable. If you take everything out, the dashboard says *"Nothing to watch yet"* and offers **Put it back in the vault**; to try a different set of stocks use another wallet (on the demo, **Reset demo** makes a fresh one). An empty vault is not refuelled, so it costs Suuru nothing.
+
 **3 · Mainnet (Robinhood Chain 4663).** Real stock tokens, your own wallet. You need USDG and the stock tokens you choose in the wallet, ETH
 for gas, and about 0.0005 ETH more: that deposit is your vault's **delivery fuel** (it pays each call from Reactive to your vault, about ten
 days' worth; the dashboard shows what is left and has an *Add* button). You never need REACT: Suuru's sponsor pot pays your watcher. Choose
@@ -156,7 +158,7 @@ funds, so its delivery fuel lasts about a day; the dashboard shows that gauge ho
 
 ## Real problems we hit
 
-42 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
+43 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.

@@ -469,11 +469,12 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
     <Intro />
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] [&>*]:min-w-0">
       <div className="space-y-8">
+        {v.total < 1_000_000n && <EmptyBanner net={net} v={v} actor={actor} onDone={load} />}
         <Card className="p-7 md:p-8">
           <div className="text-[13px] text-ink-3">Your vault · {short(v.address)}</div>
           <div className="serif mt-1 text-[56px] leading-none num">{usd(v.total)}</div>
           <div className="mt-2 text-[14px] text-ink-2">
-            {usd(v.cash)} cash · {v.holdings.length} stocks · {v.paused ? "paused" : "Suuru is watching"}
+            {usd(v.cash)} cash · {v.holdings.length} stocks · {v.total < 1_000_000n ? "nothing to watch yet" : v.paused ? "paused" : "Suuru is watching"}
           </div>
           <div className="mt-4 divide-y divide-hairline">
             {v.holdings.map((h) => (
@@ -515,7 +516,7 @@ function Dashboard({ net, vaultAddr, actor }: { net: Network; vaultAddr: Address
       </div>
 
       <div className="space-y-8">
-        <WatcherCard net={net} v={v} w={w} dfuel={dfuel} actor={actor} onDone={load} />
+        <WatcherCard net={net} v={v} w={w} dfuel={dfuel} actor={actor} onDone={load} empty={v.total < 1_000_000n} />
         <RulesCard net={net} v={v} actor={actor} onDone={load} />
         <AlertsCard v={v} />
         <LeashCard net={net} v={v} actor={actor} onDone={load} />
@@ -721,7 +722,7 @@ function DeliveryFuelRow({ net, v, dfuel, actor, onDone }: { net: Network; v: Va
   );
 }
 
-function WatcherCard({ net, v, w, dfuel, actor, onDone }: { net: Network; v: VaultState; w: WatcherState | null; dfuel: DeliveryFuel | null; actor: ReturnType<typeof useActor>; onDone: () => void }) {
+function WatcherCard({ net, v, w, dfuel, actor, onDone, empty }: { net: Network; v: VaultState; w: WatcherState | null; dfuel: DeliveryFuel | null; actor: ReturnType<typeof useActor>; onDone: () => void; empty: boolean }) {
   const fuel = w ? Number(formatEther(w.reserves)) : 0;
   const hoursLeft = useFuelHours(fuel, !!w?.exists);
   const main = net.key === "mainnet";
@@ -730,7 +731,7 @@ function WatcherCard({ net, v, w, dfuel, actor, onDone }: { net: Network; v: Vau
     <Card className="p-5 sm:p-7">
       <div className="flex items-center justify-between">
         <h3 className="font-medium">Your watcher on Reactive</h3>
-        <Pill tone={!w?.exists ? "gap" : late ? "loss" : "truth"}>{!w ? "…" : !w.exists ? "being born" : late ? "late" : "alive"}</Pill>
+        <Pill tone={!w?.exists || empty ? "gap" : late ? "loss" : "truth"}>{!w ? "…" : !w.exists ? "being born" : empty ? "resting" : late ? "late" : "alive"}</Pill>
       </div>
       <a className="num mt-1 block text-[12px] text-ink-3 underline decoration-dotted" href={explorer.raddr(net, v.watcher)} target="_blank" rel="noreferrer">
         <span className="sm:hidden">{short(v.watcher)}</span>
@@ -750,7 +751,13 @@ function WatcherCard({ net, v, w, dfuel, actor, onDone }: { net: Network; v: Vau
       {hoursLeft !== null && (
         <p className="mt-2 text-[12px] text-ink-3">At the rate it is burning now, this fuel lasts {fmtHours(hoursLeft)}. A busy stock pool burns faster than a quiet one.</p>
       )}
-      {w?.exists && fuel < 0.05 && (
+      {w?.exists && empty && fuel < (main ? 3 : 1) && (
+        <p className="mt-3 rounded-[8px] border border-border p-3 text-[13px] text-ink-2">
+          Resting: your vault holds no money, so Suuru does not top this watcher up. Its fuel runs down on its own, and it is refuelled again
+          as soon as you put your tokens back.
+        </p>
+      )}
+      {w?.exists && !empty && fuel < 0.05 && (
         <p className="mt-3 rounded-[8px] border border-loss/40 p-3 text-[13px] text-loss">
           Out of fuel: your watcher cannot react until it is refilled. Suuru&apos;s sponsor tops watchers up; if this stays, tell us on the status page.
         </p>
@@ -944,18 +951,71 @@ function LeashCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
   );
 }
 
+/** The tokens of this vault's stocks (and its dollars) that sit in the owner's wallet, outside the vault. */
+function useWalletTokens(net: Network, v: VaultState, owner: Address | null | undefined) {
+  const [wallet, setWallet] = useState<{ token: Address; symbol: string; bal: bigint; dec: number }[]>([]);
+  useEffect(() => {
+    if (!owner) return;
+    const c = originClient(net);
+    const list = [...v.holdings.map((h) => ({ token: h.token, symbol: h.symbol, dec: h.dec })), { token: net.usd!, symbol: net.usdSymbol, dec: 6 }];
+    Promise.all(list.map(async (t) => ({ ...t, bal: await c.readContract({ address: t.token, abi: tokenAbi, functionName: "balanceOf", args: [owner] }) })))
+      .then((r) => setWallet(r.filter((x) => x.bal > 0n)))
+      .catch(() => {});
+  }, [net, v, owner]);
+  return wallet;
+}
+
+/** Shown instead of "Suuru is watching" when the vault holds under $1: calm, one clear action, honest about one vault per wallet. */
+function EmptyBanner({ net, v, actor, onDone }: { net: Network; v: VaultState; actor: ReturnType<typeof useActor>; onDone: () => void }) {
+  const wallet = useWalletTokens(net, v, actor.address);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const back = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      for (const t of wallet) await deposit(net, actor.wallet!, t.token, v.address, t.bal);
+      onDone();
+    } catch (e) {
+      setErr(friendly(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="border-border p-5 sm:p-7">
+      <div className="flex items-center gap-2">
+        <Pill tone="gap">resting</Pill>
+        <h3 className="font-medium">Nothing to watch yet: this vault is empty</h3>
+      </div>
+      {wallet.length > 0 ? (
+        <>
+          <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
+            Your tokens are in your wallet, outside the vault ({wallet.map((t) => `${(Number(t.bal) / 10 ** t.dec).toFixed(t.dec === 6 ? 2 : 4)} ${t.symbol}`).join(", ")}).
+            Put them back and Suuru looks after them again, with the same rules.
+          </p>
+          <Button className="mt-3" busy={busy} disabled={!actor.wallet} onClick={back}>Put it back in the vault</Button>
+        </>
+      ) : (
+        <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
+          Send tokens of the stocks below, and dollars, to this vault&apos;s address and Suuru starts looking after them.
+        </p>
+      )}
+      <p className="mt-3 text-[13px] leading-relaxed text-ink-3">
+        Each wallet has one vault, and its rules stay (edit them below). {net.key === "demo"
+          ? "To start over with fresh play money, press Reset demo at the bottom of the page."
+          : "To try a different set of stocks, use another wallet: it gets its own vault."}
+        {" "}While a vault is empty Suuru does not fuel its watcher; it wakes up as soon as there is money again.
+      </p>
+      {err && <p className="mt-2 text-[13px] text-loss">{err}</p>}
+    </Card>
+  );
+}
+
 function OwnerCard({ net, v, actor, onDone }: { net: Network; v: VaultState; actor: ReturnType<typeof useActor>; onDone: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, ask] = useConfirm();
-  const [wallet, setWallet] = useState<{ token: Address; symbol: string; bal: bigint; dec: number }[]>([]);
-  useEffect(() => {
-    if (!actor.address) return;
-    const c = originClient(net);
-    const list = [...v.holdings.map((h) => ({ token: h.token, symbol: h.symbol, dec: h.dec })), { token: net.usd!, symbol: net.usdSymbol, dec: 6 }];
-    Promise.all(list.map(async (t) => ({ ...t, bal: await c.readContract({ address: t.token, abi: tokenAbi, functionName: "balanceOf", args: [actor.address!] }) })))
-      .then((r) => setWallet(r.filter((x) => x.bal > 0n)))
-      .catch(() => {});
-  }, [net, v, actor.address]);
+  const wallet = useWalletTokens(net, v, actor.address);
   const run = async (k: string, f: () => Promise<unknown>) => {
     setBusy(k);
     try { await f(); onDone(); } finally { setBusy(null); }
