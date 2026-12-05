@@ -6,7 +6,8 @@
   <a href="https://suuru.iamalikex.tech"><b>Open the app</b></a> ·
   <a href="https://suuru.iamalikex.tech/app/"><b>Try the demo, no wallet needed</b></a> ·
   <a href="https://suuru.iamalikex.tech/status/"><b>Live status</b></a> ·
-  <a href="https://suuru.iamalikex.tech/docs/"><b>Docs</b></a>
+  <a href="https://suuru.iamalikex.tech/docs/"><b>Docs</b></a> ·
+  <a href="https://youtu.be/kA2pHuNoMHM"><b>Watch the 3-minute video</b></a>
 </p>
 
 Built for the **Reactive Omni Buildathon**, track **Set It and Forget It**. Live on **Reactive mainnet + Robinhood Chain** and on
