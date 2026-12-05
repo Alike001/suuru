@@ -13,8 +13,8 @@ Deploys: launcher [0x0db21fa9…](https://reactscan.net/tx/0x0db21fa9d1de989e901
 
 ## v4 proof
 - start (AAPL, TSLA, SPY): [0x393bbd72…](https://robinhoodchain.blockscout.com/tx/0x393bbd72b47222f59cb9c4feb3ec3f66229af9a7ee51208f8326f9e0fc987c7e), vault 0x6f9ce15649Dd2de38Acb625aC38a313af7f5a442
-- watcher born on Reactive mainnet ~6 s later: [0xD40EF7945178909bDe630aB6035c9f73374E69d0](https://reactscan.net/address/0xD40EF7945178909bDe630aB6035c9f73374E69d0), `heartbeatEvery()` = 12 on the live watcher
-- first callback on Robinhood ~8 s after the start: [0xeefad1d5…](https://robinhoodchain.blockscout.com/tx/0xeefad1d5fb6656682efb8b597c9703188c0be8a270b1e50ba49c8a84defa3e30)
+- Reactive's reaction: [0x04fad0ff…](https://reactscan.net/tx/0x04fad0ff793937114cc427612cf909aa3af31d68c184b6c98868ba8c66c177d4), Reactive block 11,363,800 at 10:20:57 UTC; it created the watcher: [0xD40EF7945178909bDe630aB6035c9f73374E69d0](https://reactscan.net/address/0xD40EF7945178909bDe630aB6035c9f73374E69d0), `heartbeatEvery()` = 12 on the live watcher
+- first callback on Robinhood, **2 s after the start by block timestamps** (start 10:20:56, callback 10:20:58 UTC; a script that polled every 3 s saw 6 s and 8 s): [0xeefad1d5…](https://robinhoodchain.blockscout.com/tx/0xeefad1d5fb6656682efb8b597c9703188c0be8a270b1e50ba49c8a84defa3e30)
 
 ---
 

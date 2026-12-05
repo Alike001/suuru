@@ -166,8 +166,9 @@ v4 (current): every fix from the code review and from users' testing, and a hear
 | SuuruLauncher (sponsor pot) | Reactive mainnet | [`0xE115A5C0F92625729591f6d1f2BD627119479481`](https://reactscan.net/address/0xE115A5C0F92625729591f6d1f2BD627119479481) |
 | SuuruFactory | Robinhood Chain | [`0xC0b53C22f7b83d15fF924a0302EBD75C313e94F9`](https://robinhoodchain.blockscout.com/address/0xC0b53C22f7b83d15fF924a0302EBD75C313e94F9) |
 | A vault on AAPL, TSLA and SPY: its start | Robinhood Chain | [`0x393bbd72…`](https://robinhoodchain.blockscout.com/tx/0x393bbd72b47222f59cb9c4feb3ec3f66229af9a7ee51208f8326f9e0fc987c7e) |
-| Its watcher, born ~6 s later | Reactive mainnet | [`0xD40EF7945178909bDe630aB6035c9f73374E69d0`](https://reactscan.net/address/0xD40EF7945178909bDe630aB6035c9f73374E69d0) |
-| Its first callback, ~8 s after the start | Robinhood Chain | [`0xeefad1d5…`](https://robinhoodchain.blockscout.com/tx/0xeefad1d5fb6656682efb8b597c9703188c0be8a270b1e50ba49c8a84defa3e30) |
+| Reactive's reaction: the launcher creates the watcher, 1 s later | Reactive mainnet | [`0x04fad0ff…77d4`](https://reactscan.net/tx/0x04fad0ff793937114cc427612cf909aa3af31d68c184b6c98868ba8c66c177d4) |
+| Its watcher | Reactive mainnet | [`0xD40EF7945178909bDe630aB6035c9f73374E69d0`](https://reactscan.net/address/0xD40EF7945178909bDe630aB6035c9f73374E69d0) |
+| Its first callback, **2 s after the start** (block times 10:20:56 → 10:20:57 → 10:20:58 UTC) | Robinhood Chain | [`0xeefad1d5…`](https://robinhoodchain.blockscout.com/tx/0xeefad1d5fb6656682efb8b597c9703188c0be8a270b1e50ba49c8a84defa3e30) |
 
 Earlier mainnet versions (v1–v3) are in [deployments](deployments). Swaps against real NVDA, TSLA and SPY pools are proven on a fork of
 Robinhood Chain mainnet ([`test/VaultRobinhood.t.sol`](test/VaultRobinhood.t.sol)). The agent leash and self-healing are proven live on
