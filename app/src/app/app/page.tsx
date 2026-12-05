@@ -593,13 +593,20 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
   const at = (x: bigint, f: number) => (x * BigInt(Math.round(f * 10000))) / 10000n;
   const realCrash = () =>
     run("real", async () => {
-      const f = closed ? 0.82 : 0.9;
-      await setSandboxReal(net, actor.wallet!, kit, nv, at(real(nv), f));
-      await moveSandbox(net, actor.wallet!, kit, nv, at(real(nv), f));
-    }, closed ? "Real crash while the market is closed: Suuru waits to see if it lasts (5 minutes in the demo), then acts." : "Real crash: both prices fell. Watch the trail: Suuru should sell in about 1–3 s. The stock then stays sold: use Re-arm under its meter to try again.");
+      await setSandboxReal(net, actor.wallet!, kit, nv, at(real(nv), 0.9));
+      await moveSandbox(net, actor.wallet!, kit, nv, at(real(nv), 0.9));
+    }, "Real crash: both prices fell. Watch the trail: Suuru should sell in about 1–3 s. The stock then stays sold: use Re-arm under its meter to try again.");
   const fakeCrash = () =>
-    run("fake", () => moveSandbox(net, actor.wallet!, kit, nv, at(real(nv), closed ? 0.82 : 0.9)),
-      closed ? "One pool dumped while closed: Suuru waits; if it bounces back within 5 minutes, nothing is sold." : "One pool dumped, the real price held: Suuru should refuse to sell. Watch the trail for “held back”, then press Undo to put the pool back.");
+    run("fake", () => moveSandbox(net, actor.wallet!, kit, nv, at(real(nv), 0.9)),
+      "One pool dumped, the real price held: Suuru should refuse to sell. Watch the trail for “held back”, then press Undo to put the pool back.");
+  // While the market is closed the real price is frozen at Friday's close: only the pool can move, and Suuru waits to see if the fall lasts.
+  const closedCrash = () =>
+    run("closed", async () => {
+      const target = at(real(nv), 0.82);
+      const cur = v.holdings[nv].pool8;
+      // pressing it again after the patience time nudges the pool a little lower, which makes the watcher judge the fall again
+      await moveSandbox(net, actor.wallet!, kit, nv, cur <= at(target, 1.01) ? at(cur, 0.995) : target);
+    }, "NVDA's pool fell 18% and the real price is frozen at Friday's close. Suuru waits to see if the fall lasts (5 minutes here, 30 in real life). Press this again after 5 minutes and it sells. Press Undo first and nothing is sold.");
   const squeeze = () => run("squeeze", () => moveSandbox(net, actor.wallet!, kit, gm, at(real(gm), 1.6)), closed ? "Squeeze while closed: Suuru sells 25% into it." : "A squeeze is only sold into while the market is closed: right now Suuru ignores it.");
   const reset = () =>
     run("reset", async () => {
@@ -613,16 +620,32 @@ function Scenarios({ net, v, kit, actor, onMoved }: { net: Network; v: VaultStat
         <span className="text-[12px] text-ink-3">{closed ? "Market closed now: weekend rules apply" : market === "EXTENDED" ? "After hours now: weekday rules apply" : "Market open now: weekday rules apply"}</span>
       </div>
       <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
-        <Button variant="quiet" busy={busy === "real"} onClick={realCrash}>Real crash: NVDA market −{closed ? 18 : 10}%</Button>
-        <Button variant="quiet" busy={busy === "fake"} onClick={fakeCrash}>Fake crash: one NVDA pool dumped</Button>
+        {closed ? (
+          <Button variant="quiet" busy={busy === "closed"} onClick={closedCrash}>NVDA falls 18% and stays down</Button>
+        ) : (
+          <>
+            <Button variant="quiet" busy={busy === "real"} onClick={realCrash}>Real crash: NVDA market −10%</Button>
+            <Button variant="quiet" busy={busy === "fake"} onClick={fakeCrash}>Fake crash: one NVDA pool dumped</Button>
+          </>
+        )}
         <Button variant="quiet" busy={busy === "squeeze"} onClick={squeeze}>Squeeze GME +60%</Button>
         <Button variant="quiet" busy={busy === "reset"} onClick={reset}>Undo: put the NVDA pool back at the real price</Button>
       </div>
       <p className="mt-3 text-[13px] leading-relaxed text-ink-3">
-        A <b className="text-ink-2">real crash</b> moves both the real price and the token. A <b className="text-ink-2">fake crash</b> dumps only the
-        trading pool, as a manipulator would. {closed
-          ? "The market is closed now: Suuru needs a deep fall that lasts before it sells, and sells into squeezes."
-          : `The market is ${market === "OPEN" ? "open" : "in after hours"} now, so the weekday rules apply: Suuru sells a real 8% fall, refuses a pool that falls alone, and ignores squeezes.`}
+        {closed ? (
+          <>
+            The market is <b className="text-ink-2">closed</b>: the real price is frozen at Friday&apos;s close, so Suuru cannot tell a real fall from thin
+            weekend trading. It <b className="text-ink-2">waits</b>: only a fall of 15% or more that lasts the patience time is sold, and if the price
+            bounces back, nothing is sold. A <b className="text-ink-2">squeeze</b> (a token far above its real price) is sold into at once, and bought
+            back at the reopen.
+          </>
+        ) : (
+          <>
+            A <b className="text-ink-2">real crash</b> moves both the real price and the token. A <b className="text-ink-2">fake crash</b> dumps only the
+            trading pool, as a manipulator would. The market is {market === "OPEN" ? "open" : "in after hours"} now, so the weekday rules apply: Suuru
+            sells a real 8% fall, refuses a pool that falls alone, and ignores squeezes.
+          </>
+        )}
       </p>
       {msg && <p className="mt-2 text-[14px]">{msg}</p>}
     </Card>
