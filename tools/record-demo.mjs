@@ -67,7 +67,13 @@ const intro = p.getByRole("button", { name: "Got it" });
 if (await intro.count()) await intro.click();
 await hold(2500);
 
-// ---------------------------------------------------------------- 3. fake crash vs real crash
+const marks = {};
+const frameT = () => (frames.length ? frames[frames.length - 1].t - frames[0].t : 0);
+const closed = /Market closed/i.test((await p.locator("header").first().innerText()).replace(/\s+/g, " "));
+marks.part1End = frameT();
+log("market is " + (closed ? "CLOSED: filming the closed-market scenes (splice the weekday scene in at part1End)" : "not closed: filming the weekday scene"));
+
+if (!closed) {
 await p.getByText("Try a scenario on your sandbox").scrollIntoViewIfNeeded();
 await scene("Someone dumps one NVDA pool by 10%. A normal stop-loss would sell here.", 3500);
 await p.getByRole("button", { name: /Fake crash/ }).click();
@@ -93,24 +99,27 @@ await scene("The money stays in your vault as cash. Suuru will not buy it back u
 await p.getByRole("button", { name: /Re-arm NVDA/ }).click();
 await hold(3500);
 
-// ---------------------------------------------------------------- 3b. only when the market is really closed
-const pill = (await p.locator("header").first().innerText()).replace(/\s+/g, " ");
-if (/Market closed/i.test(pill)) {
-  log("market is CLOSED: adding the squeeze scene");
+} else {
+  // ---------------------------------------------------------------- 3. the market is closed
   await p.getByText("Try a scenario on your sandbox").scrollIntoViewIfNeeded();
-  await scene("The market is closed. A token trades far above its real price (a squeeze)...", 3500);
+  await scene("It is the weekend: the market is closed. The real price is frozen at Friday's close.", 4500);
+  await cap("A token trades far above its real price: a squeeze.");
+  await hold(2500);
   await p.getByRole("button", { name: /Squeeze GME/ }).click();
   const sq = p.getByText(/Squeeze sale · GME/).first();
-  try {
-    await sq.waitFor({ timeout: 120000 });
-    await sq.scrollIntoViewIfNeeded();
-    await scene("...so Suuru sells part of it to the people overpaying, and buys back when the market reopens.", 6000);
-  } catch {
-    log("no squeeze card appeared in time");
-  }
-} else {
-  log("market is not closed: skipping the squeeze scene (current pill: " + pill.slice(0, 60) + ")");
+  await sq.waitFor({ timeout: 150000 });
+  await hold(1500);
+  await sq.scrollIntoViewIfNeeded();
+  await scene("Suuru sells part of it to the people overpaying: 1.2 seconds. It buys back when the market reopens.", 7000);
+  await p.getByText("Try a scenario on your sandbox").scrollIntoViewIfNeeded();
+  await scene("Now one pool falls 18%. With no real price to check, a normal stop-loss would panic.", 4000);
+  await p.getByRole("button", { name: /NVDA falls 18% and stays down/ }).click();
+  await scene("Suuru waits: only a fall that LASTS is sold (30 minutes in real life, 5 here).", 6000);
+  await p.getByRole("button", { name: /Undo: put the NVDA pool/ }).click();
+  await hold(9000);
+  await scene("The price bounced back. Nothing was sold. That is the patience rule.", 5500);
 }
+marks.part3End = frameT();
 
 // ---------------------------------------------------------------- 4. it is real: mainnet
 if (!SKIP_EXPLORERS) {
@@ -149,4 +158,5 @@ frames.forEach((f, i) => {
 lines.push(`file 'frames/${String(frames.length - 1).padStart(6, "0")}.jpg'`);
 writeFileSync(`${OUT}/list.txt`, lines.join("\n"));
 execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", `${OUT}/list.txt`, "-vf", "fps=25,format=yuv420p", "-c:v", "libx264", "-crf", "21", "-preset", "veryfast", `${OUT}/suuru-demo-silent.mp4`]);
-console.log(`VIDEO: ${OUT}/suuru-demo-silent.mp4 (${frames.length} frames)`);
+writeFileSync(`${OUT}/marks.json`, JSON.stringify({ ...marks, total: frames[frames.length - 1].t - frames[0].t, closed }));
+console.log(`VIDEO: ${OUT}/suuru-demo-silent.mp4 (${frames.length} frames) marks ${JSON.stringify(marks)}`);
