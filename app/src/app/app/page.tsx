@@ -12,7 +12,7 @@ import { FuelGauge, TrailCard, TruthMeter } from "@/components/signature";
 import { NAMES, SYMBOLS, type Network } from "@/config/networks";
 import { catalogTokens, explorer, originClient, readTrail, readVault, readWatcher, readDeliveryFuel, vaultOf, findVault, type DeliveryFuel, type Trail, type VaultState, type WatcherState } from "@/lib/chain";
 import {
-  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, rearm, startVault, topUpDelivery, watchToken, withdrawAll, friendly,
+  claimKit, setSandboxReal, demoBegin, demoFinish, demoKey, demoWallet, deposit, forgetDemo, fundDemo, moveSandbox, predictVault, sandboxOf, setAgent, setPaused, setRules, setTargets, rearm, startVault, topUpDelivery, watchToken, withdrawAll, friendly,
   DEFAULT_RULES,
 } from "@/lib/actions";
 import { tokenAbi } from "@/abi";
@@ -811,6 +811,9 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [mix, setMix] = useState(v.holdings.map((h) => h.target / 100));
+  const [mixBusy, setMixBusy] = useState(false);
+  const [mixErr, setMixErr] = useState<string | null>(null);
   const [f, setF] = useState({
     stopOpen: r.stopOpenBps / 100, stopClosed: r.stopClosedBps / 100, patience: Math.round(r.patience / 60), squeeze: r.squeezeBps / 100,
     squeezeSell: r.squeezeSellBps / 100, buyBack: r.buyBack, drift: r.driftBps / 100, perAction: Number(r.perActionCap) / 1e6,
@@ -849,6 +852,21 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
       setErr(friendly(e));
     } finally {
       setBusy(false);
+    }
+  };
+  const mixSum = mix.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
+  const mixProblem = mix.some((x) => !Number.isFinite(x) || x < 0 || x > 100) || mixSum > 100 ? "The shares must be between 0 and 100% and add up to at most 100%." : null;
+  const saveMix = async () => {
+    setMixBusy(true);
+    setMixErr(null);
+    try {
+      await setTargets(net, actor.wallet!, v.address, mix.map((x) => Math.round(x * 100)));
+      setEdit(false);
+      onDone();
+    } catch (e) {
+      setMixErr(friendly(e));
+    } finally {
+      setMixBusy(false);
     }
   };
   const num = (k: keyof typeof f, label: string, unit: string, help: string) => (
@@ -892,6 +910,27 @@ function RulesCard({ net, v, actor, onDone }: { net: Network; v: VaultState; act
           {num("perDay", "Most per day", "$", "Never more than this in one day.")}
           {num("cooldown", "Time between actions", "minutes", "A pause after every action.")}
           {num("slippage", "Worst price accepted", "%", "Refuse a trade more than this worse than the price Suuru saw.")}
+          <div className="space-y-3 border-t border-hairline pt-5">
+            <div className="font-medium">Your mix</div>
+            <p className="text-[13px] text-ink-3">The share of the vault each stock should hold. The rest stays cash. Suuru rebalances toward it.</p>
+            <div className="grid grid-cols-2 gap-3">
+              {v.holdings.map((h, i) => (
+                <label key={h.token} className="block">
+                  <span className="text-[13px] text-ink-3">{h.symbol}</span>
+                  <span className="mt-1 flex items-center gap-2">
+                    <input type="number" min={0} max={100} step="any" value={mix[i]} onChange={(e) => setMix((m) => m.map((x, j) => (j === i ? Number(e.target.value) : x)))} className="num h-9 w-24 rounded-[6px] border border-border bg-raised px-2 text-[14px]" />
+                    <span className="text-[13px] text-ink-2">%</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p className="text-[12px] text-ink-3">
+              {mixSum}% in stocks, {Math.max(0, 100 - mixSum)}% cash. The stocks themselves are chosen when a vault starts; to hold a different set, use another wallet (each wallet has one vault).
+            </p>
+            {mixProblem && <p className="text-[13px] text-loss">{mixProblem}</p>}
+            {mixErr && <p className="text-[13px] text-loss">{mixErr}</p>}
+            <Button variant="quiet" busy={mixBusy} disabled={!!mixProblem} onClick={saveMix}>Save mix</Button>
+          </div>
           {problem && <p className="text-[13px] text-loss">{problem}</p>}
           {err && <p className="text-[13px] text-loss">{err}</p>}
           <div className="flex gap-2">

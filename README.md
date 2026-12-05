@@ -48,6 +48,23 @@ pools and every real-price update, keeps the **market clock** (open, after hours
 
 One transaction starts everything. You never hold REACT: the launcher sponsors your watcher's fuel.
 
+### What you can do in the app
+
+| You can | How |
+|---|---|
+| Try it with no wallet | **Demo**: a demo wallet in your browser, play money, your own sandbox stocks |
+| Use your own wallet | **Testnet** (Base Sepolia, test stocks at real prices) or **Mainnet** (Robinhood Chain, real stock tokens) |
+| Choose up to 5 stocks and their mix | at start; the rest stays cash |
+| Change the mix later | **Your rules → Edit → Your mix** (the shares each stock should hold) |
+| Change the rules later | **Your rules → Edit**: stop-loss (open and closed), patience, squeeze, buy-back, rebalance band, caps, pause between actions, worst price accepted |
+| See what Suuru did, and why | **What Suuru did**: the trade it saw, Reactive's decision and the vault's action, each with its transaction, and how many seconds it took |
+| Re-arm a stock after a stop-loss | the **Re-arm** button under its meter |
+| Pause, or take everything out, any time | **Yours, always** (and **Put it back in the vault** to resume) |
+| Let a trading bot trade, on a leash | **Leash for your trading bot** ([try it](#try-the-agent-leash)) |
+| Get messages on your phone | **Get alerts on Telegram** (@SuuruAlertBot, read-only) |
+| Ask Reactive to check your watcher | **Ask Reactive to check my watcher** (Reactive's own diagnosis service) |
+| Add delivery fuel for your vault | the **Add** button under the watcher (ETH, on the vault's own chain) |
+
 ## Try it
 
 **1 · Demo, no wallet (1 minute).** [suuru.iamalikex.tech/app](https://suuru.iamalikex.tech/app/) → *Start the demo*. The app makes a demo wallet in your
@@ -158,7 +175,7 @@ funds, so its delivery fuel lasts about a day; the dashboard shows that gauge ho
 
 ## Real problems we hit
 
-43 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
+44 of them, each with its fix, in [docs/PROBLEMS.md](docs/PROBLEMS.md), plus what the code review found. A few:
 
 - Reactive's callback proxy keeps ~130k gas, so a callback with 200k reached our vault with ~45k and silently reverted.
 - A failed delivery leaves only a `CallbackFailure` log; the watcher now listens for its own and retries once with more gas.
@@ -170,12 +187,27 @@ funds, so its delivery fuel lasts about a day; the dashboard shows that gauge ho
 
 ## Safety and honest limits
 
-- **One set of rules per vault, up to 5 stocks chosen at the start.** Per-stock rules and adding stocks later are the next version.
-- The vault never sends tokens anywhere but to the owner, Uniswap or Reactive; caps, slippage limits and a re-check before every action.
-- **Not audited.** Small amounts only.
-- The testnet stocks follow real prices through a Cloudflare worker ([`worker/`](worker)); mainnet needs no mirror.
-- Demo sandbox prices are yours to move: the demo shows behaviour, not markets.
-- Stock tokens are not shares. Nothing here is advice. Suuru is not affiliated with Robinhood.
+What protects you:
+- The vault never sends tokens anywhere but to the owner, Uniswap or Reactive; caps, slippage limits and a re-check by the vault itself
+  before every action. Only your own watcher can call your vault; you can pause or withdraw at any moment, even without our website.
+
+What it cannot do, said plainly:
+- **Not audited.** Small amounts only. Stock tokens are not shares. Nothing here is advice. Suuru is not affiliated with Robinhood.
+- **One vault per wallet, up to 5 stocks, chosen when the vault starts.** You can change the mix and the rules, but you cannot add a
+  different stock to a running vault (use another wallet for another set). **One set of rules** applies to all stocks in a vault; rules
+  per stock are not built yet.
+- **It acts on events, and checks in on a timer.** Stop-loss and squeeze react to swaps and price updates within seconds. Rebalancing and
+  the heartbeat run on a timer: about every 15 minutes on testnet, about every 3 hours on Robinhood Chain (each call to a vault costs it
+  ETH there).
+- **The weekend report arrives after the reopen** (Sunday 8 pm New York), not during the weekend.
+- **It needs fuel.** Every reaction costs REACT. Suuru sponsors it today, from a small pot; a busy pool such as NVDA costs about $0.18 a day
+  or more to watch, quiet ones cents. An empty vault is not refuelled. See the next section.
+- **Mainnet is proven, not busy.** The contracts, the watcher born on Reactive mainnet and its first call on Robinhood Chain are proven
+  with transactions; swaps against the real NVDA, TSLA and SPY pools are proven on a fork. We could not force a real 8% fall on mainnet.
+- **The testnet follows the real market**: you cannot crash its prices (the demo is where you can: its sandbox prices are yours to move, so
+  it shows behaviour, not markets). While the market is closed the demo has one scenario, a fall that lasts or bounces back.
+- **Telegram alerts** arrive within about two minutes, and only for the vaults you ask to watch.
+- **A sponsor pot cannot be withdrawn** (a mistake of ours, written up below).
 
 ## Who pays for the watching (and what it really costs)
 

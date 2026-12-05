@@ -158,3 +158,7 @@ export function friendly(e: unknown): string {
 /** Add ETH to the vault's delivery fuel at the callback proxy (anyone may; the vault pays its own deliveries from it). */
 export const topUpDelivery = (net: Network, w: WalletClient, vault: Address, wei: bigint) =>
   send(net, w, { address: CALLBACK_PROXY, abi: proxyDepositAbi, functionName: "depositTo", args: [vault], value: wei, gas: 200_000n } as never);
+
+/** Change the share each stock should hold (basis points, the rest stays cash). Owner only. */
+export const setTargets = (net: Network, w: WalletClient, vault: Address, bps: number[]) =>
+  send(net, w, { address: vault, abi: vaultAbi, functionName: "setTargets", args: [bps] } as never);
